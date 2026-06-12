@@ -1,0 +1,26 @@
+[
+  {
+    "id": "anastasias-mate",
+    "title": "Anastasia's Mate",
+    "description": "Deploy your knight and rook to trap and checkmate the enemy king.",
+    "fen": "r4rk1/1p3ppp/2p5/p2p1N2/P7/1P1BP3/1KPP1P2/R6R w - - 0 1",
+    "moves": ["f5e7", "g8h8", "h1h7"],
+    "side": "white"
+  },
+  {
+    "id": "smothered-mate",
+    "title": "Smothered Mate",
+    "description": "Sacrifice your queen to lock the enemy king in, then deliver a smothered checkmate with your knight.",
+    "fen": "6rk/5Qpp/7N/8/8/8/8/6RK w - - 0 1",
+    "moves": ["f7g8", "g8g8", "h6f7"],
+    "side": "white"
+  },
+  {
+    "id": "back-rank-mate",
+    "title": "Back Rank Defeat",
+    "description": "Capitalize on the weak back rank to deliver a swift checkmate.",
+    "fen": "6k1/5ppp/8/8/8/8/4QPPP/3R2K1 w - - 0 1",
+    "moves": ["e2e8"],
+    "side": "white"
+  }
+]
