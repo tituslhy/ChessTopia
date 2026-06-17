@@ -99,48 +99,69 @@ T-07 ✓ Define ALL shared TypeScript interfaces in lib/types.ts
          - themes?: string[] on Puzzle — added because real puzzles.json from T-06B has multi-theme arrays
        Verified: npx tsc --noEmit clean (zero errors under strict mode), npm run build passes.
 
-T-08A  Implement store/gameStore.ts — Zustand store matching full schema from AGENTS.md
-       File: src/store/gameStore.ts
-       Content: 
-          - create() call returning full state with all fields from types.ts: mode, fen (initial FEN starting position), history=[], moveList=[], status='playing', skillLevel=5(default), isThinking=false, evaluation=0, mateIn=null, engineLines=[], selectedSquare=null, legalMoves=[], lastMove=null, showEvalBar=true
-          - Actions: setMode(mode), makeMove(moveSan), undoTakeBack(undoes last 2 half-moves), updateEvaluation(cp,mate), toggleThinking(bool), setSkillLevel(n), resetBoard(), selectSquare(square), setLegalMoves(moves), highlightLastMove(from,to)  
-          - All actions typed to Zustand StoreState interface
-          - Initial FEN: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
-
-T-08B  Implement lib/chess-game.ts — core chess game logic using chess.js v1.x
-       File: src/lib/chess-game.ts  
+T-08A ✓ Implement store/gameStore.ts — Zustand store matching full schema from AGENTS.md
+       File: src/store/gameStore.ts (124 lines)
        Content:
-          - createBoard(fen?): Chess instance initialization with FEN input or starting position default 
-          - getLegalMoves(fen): string[] list of SAN moves for that position (via .moves({verbose:true}))
-          - isValidMove(game, moveSan): boolean checking legality
-          - executeMove(game, moveSan): returns updated Game object + Move[] array
-          - checkStatus(game): returns 'playing'|'check'|'checkmate'|'stalemate'|'draw'
-          - getBoardFen(game): string - extracts current FEN for Zustand update 
-          - getPieceAtSquare(game, square): returns piece char or null
-          - getCapturedPieces(game): returns { white: Partial<Record<PieceType, number>>, black: Partial<Record<PieceType, number>> } — white = pieces captured BY white, black = pieces captured BY black
-          - calculateMoveQuality(actualSAN, bestSAN, cpDiff): MoveQuality enum
-       ARCHITECTURE RULE: getCapturedPieces() result MUST be stored in Zustand store via a 
-       capturedPieces field. Components NEVER call chess-game.ts functions directly — 
-       they read from the store only. Wire this in T-09A.
+          - `export const useGameStore = create<Store>(...)` — zustand v5 syntax
+          - Initial state: mode='practice', fen=STARTING_FEN, history=[], moveList=[], status='playing',
+            skillLevel=DEFAULT_SKILL_LEVEL(5), isThinking=false, evaluation=0, mateIn=null,
+            engineLines=[], selectedSquare=null, legalMoves=[], lastMove=null, showEvalBar=true,
+            currentPuzzleId=null, puzzleStep=0, puzzleStatus='idle', streak=0,
+            capturedPieces={white:{}, black:{}}
+          - All 22 actions from StoreActions implemented: setMode, makeMove (stub),
+            undoTakeBack (stub), resetBoard, selectSquare, setLegalMoves, highlightLastMove,
+            clearLastMove, updateEvaluation, setEngineLines, setSkillLevel, toggleThinking,
+            setShowEvalBar, setCurrentPuzzle, advancePuzzleStep, setPuzzleStatus,
+            incrementStreak, resetStreak, updateCapturedPieces
+          - Stub-only makeMove/undoTakeBack — chess.js wiring deferred to T-09A per tasklist
+          - Imports Store/StoreState/StoreActions types from '@/lib/types' for strict typing
+       Verified: npx tsc --noEmit clean, npm run build passes (4/4 static pages, 875ms compile).
 
-T-08C  Implement lib/puzzles.ts — puzzle helper functions + data loading
-       File: src/lib/puzzles.ts
-       Content:
-          - fetchPuzzles(): Promise<Puzzle[]> — loads puzzles.json from /puzzles.json via fetch() parsing JSON array
-          - getExpectedMove(puzzle, stepIndex): string — returns the SAN move to play at given 0-based step index (throws if stepIndex >= moves.length)
-          - validatePlayerMove(game, playerSAN, puzzleSolution): boolean — compares playerSAN against expected moves list element-by-element  
-          - getNextPuzzleIndex(currentIndex): number — next index wrapping around
-          - getFullSolutionDisplay(puzzle): string[] — returns SAN moves as a formatted display array for the Give Up reveal
+T-08B ✓ Implement lib/chess-game.ts — core chess game logic using chess.js v1.x
+       File: src/lib/chess-game.ts (257 lines)
+       Content: 9 pure named exports — no React, no zustand, no DOM imports
+          - createBoard(fen?), getLegalMoves(fen), isValidMove(game, san), executeMove(game, san)
+            (returns NEW Chess instance + Move, does not mutate input), checkStatus(game),
+            getBoardFen(game), getPieceAtSquare(game, square), getCapturedPieces(game),
+            calculateMoveQuality(actualSAN, bestSAN, cpDiff)
+          - Internal ChessVerboseMove interface includes `color: 'w'|'b'` so getCapturedPieces
+            correctly credits captures to the moving side (chess.js v1 verbose history shape)
+          - cpDiff thresholds: <20 GOOD, <50 INACCURACY, <100 MISTAKE, >=100 BLUNDER;
+            BEST when SAN matches best; clamps NaN/negative cpDiff to 0
+          - checkStatus order: checkmate → stalemate → draw → check → playing (stalemate must
+            be tested before isDraw() in chess.js v1 because isDraw() also returns true on stalemate)
+          - getPieceAtSquare uses Parameters<Chess['get']>[0] cast to accept the loose BoardSquare
+            type while keeping the runtime chess.js validation
+       Architecture: pure functions only. Components NEVER call this file directly — they
+       read from the store. Wiring to gameStore.makeMove/undoTakeBack is T-09A's job.
+       Verified: npx tsc --noEmit clean, npm run build passes.
 
-T-08D  Create stub file for lib/opening-book.ts
-       File: src/lib/opening-book.ts
-       Content:
-          - Export a single empty placeholder function: 
-            export function getOpeningMove(_fen: string): string | null { return null; }
-          - Add a TODO comment: // Opening book deferred to v2 — stub prevents import errors
-          - Do NOT implement any actual opening logic
-          - Verified: npx tsc --noEmit clean, no import errors from any file referencing this module
-       Dependency: Run after T-07. Can be parallelized with T-08A/B/C.
+T-08C ✓ Implement lib/puzzles.ts — puzzle helper functions + data loading
+       File: src/lib/puzzles.ts (124 lines)
+       Content: 5 pure named exports — no React, no zustand
+          - fetchPuzzles(): Promise<Puzzle[]> — fetch('/puzzles.json'), maps raw entries
+            (drops puzzleId, copies id/fen/moves/rating/themes, leaves theme undefined)
+          - getExpectedMove(puzzle, stepIndex): string — throws on out-of-range
+            "Step index N out of range for puzzle with M moves"
+          - validatePlayerMove(playerSAN, puzzle, stepIndex): boolean — strict SAN compare,
+            console.warn on out-of-range, returns false
+          - getNextPuzzleIndex(currentIndex, totalCount): number — wrap-around modulo,
+            returns 0 when totalCount === 0
+          - getFullSolutionDisplay(puzzle): string[] — formats moves as
+            ['1. e4', '1... e5', '2. Nf3', ...] using Math.floor(index/2)+1 for move number
+       Example output for puzzle id=1 (fen ...8/6k1/2R4p/5p1P/5P1K/6P3/r7):
+         ['1. Rb6', '1... Rh1#']
+       Verified: npx tsc --noEmit clean, npm run build passes.
+
+T-08D ✓ Create stub file for lib/opening-book.ts
+       File: src/lib/opening-book.ts (7 lines including trailing newline)
+       Content (literal):
+          // ChessTopia — opening book (stub)
+          // TODO: Opening book deferred to v2 — stub prevents import errors.
+          export function getOpeningMove(_fen: string): string | null {
+            return null;
+          }
+       Verified: byte-for-byte matches spec, npx tsc --noEmit clean, npm run build passes.
 
 T-09A  Wire store actions to chess-game logic  
        File: src/lib/chess-game.ts, src/store/gameStore.ts (updates)
