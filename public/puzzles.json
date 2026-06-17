@@ -1,0 +1,128 @@
+[
+  {
+    "id": 1,
+    "puzzleId": "002vV",
+    "fen": "8/6k1/2R4p/5p1P/5P1K/6P1/8/r7 w - - 2 58",
+    "moves": [
+      "Rb6",
+      "Rh1#"
+    ],
+    "rating": 526,
+    "themes": [
+      "endgame",
+      "master",
+      "mate",
+      "mateIn1",
+      "oneMove",
+      "rookEndgame"
+    ]
+  },
+  {
+    "id": 2,
+    "puzzleId": "0030b",
+    "fen": "6k1/5ppp/5nb1/pp6/6rP/5N1Q/Pq2r1P1/3R2RK b - - 4 32",
+    "moves": [
+      "Be4",
+      "Rd8+",
+      "Ne8",
+      "Rxe8#"
+    ],
+    "rating": 538,
+    "themes": [
+      "backRankMate",
+      "mate",
+      "mateIn2",
+      "middlegame",
+      "short"
+    ]
+  },
+  {
+    "id": 3,
+    "puzzleId": "002GQ",
+    "fen": "5rk1/5ppp/4p3/4N3/8/1Pn5/5PPP/5RK1 w - - 0 28",
+    "moves": [
+      "Rc1",
+      "Ne2+",
+      "Kf1",
+      "Nxc1"
+    ],
+    "rating": 654,
+    "themes": [
+      "crushing",
+      "endgame",
+      "fork",
+      "short"
+    ]
+  },
+  {
+    "id": 4,
+    "puzzleId": "001pC",
+    "fen": "r4rk1/pp3ppp/3b4/2p1pPB1/7N/2PP3n/PP4PP/R2Q1RqK w - - 5 18",
+    "moves": [
+      "Rxg1",
+      "Nf2#"
+    ],
+    "rating": 870,
+    "themes": [
+      "mate",
+      "mateIn1",
+      "middlegame",
+      "oneMove",
+      "smotheredMate"
+    ]
+  },
+  {
+    "id": 5,
+    "puzzleId": "002p5",
+    "fen": "r1bqr1k1/pp1nbpp1/2p2n2/6P1/2BP4/P7/1PQNNPP1/R3K2R b KQ - 0 13",
+    "moves": [
+      "Nd5",
+      "Qh7+",
+      "Kf8",
+      "Qh8#"
+    ],
+    "rating": 908,
+    "themes": [
+      "kingsideAttack",
+      "mate",
+      "mateIn2",
+      "middlegame",
+      "short"
+    ]
+  },
+  {
+    "id": 6,
+    "puzzleId": "0008Q",
+    "fen": "8/4R3/1p2P3/p4r2/P6p/1P3Pk1/4K3/8 w - - 1 64",
+    "moves": [
+      "Rf7",
+      "Re5+",
+      "Kf1",
+      "Rxe6"
+    ],
+    "rating": 1385,
+    "themes": [
+      "advantage",
+      "endgame",
+      "rookEndgame",
+      "short"
+    ]
+  },
+  {
+    "id": 7,
+    "puzzleId": "0000D",
+    "fen": "5rk1/1p3ppp/pq3b2/8/8/1P1Q1N2/P4PPP/3R2K1 w - - 2 27",
+    "moves": [
+      "Qd6",
+      "Rd8",
+      "Qxd8+",
+      "Bxd8"
+    ],
+    "rating": 1579,
+    "themes": [
+      "advantage",
+      "endgame",
+      "short"
+    ]
+  }
+]

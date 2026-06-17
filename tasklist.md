@@ -5,78 +5,99 @@ CHESStopia — Master Task List (42 Tasks, 8 Phases)
 PHASE 1: Project Infrastructure & Scaffold            [Sequential]
 ─────────────────────────────────────────────────────────────────────────────
 
-T-01   Install Next.js project scaffold with App Router + TypeScript  
-       Command: npx create-next-app@latest chess-topia --typescript --tailwind --eslint --app --src-dir --import-alias "@/*"
+T-01 ✓ Install Next.js project scaffold with App Router + TypeScript  
+       Command: npx create-next-app@latest . --typescript --tailwind --eslint --app --src-dir --import-alias "@/*" --use-npm --no-turbo --name chesstopia
+       (Note: scaffolded into a temp lowercase folder first because npm rejects capitalized directory names, then files moved up into the repo root.)
        Output: Basic Next.js directory under project root (package.json, tsconfig.json, pages/, public/)
 
-T-02   Install core npm dependencies (chess.js v1.x + zustand)
-       Commands:
-         cd chess-topia && npm install chess.js zustand
+T-02 ✓ Install core npm dependencies (chess.js v1.x + zustand)
+       Command:
+         npm install chess.js zustand
+       (Run from the repo root — no nested chess-topia folder exists.)
        Output: package.json with new deps in dependencies; node_modules/ populated
 
-T-03   Create directory structure matching AGENTS.md tree
-       Commands:
-         mkdir -p src/app components/Board Components/Controls Components/Panels Components/Puzzle hooks lib store utils public
-       Output: Empty directories created per spec. No files yet — just scaffolding.
+T-03 ✓ Create directory structure matching AGENTS.md tree
+       Command:
+         mkdir -p src/app components/Board components/Controls components/Panels components/Puzzle hooks lib store utils public
+       (Fixed typo from spec: AGENTS.md uses lowercase `components/` consistently, so all four subdirs are lowercase. public/ already existed from scaffold — mkdir -p is idempotent.)
 
-T-04   Configure tailwind.config.ts with custom color tokens for board + UI theme
-       File: tailwind.config.ts  
-       Content includes:
-          - 'ivory-light': '#f0d9b5' (light/white square)
-          - 'walnut-dark': '#b58863' (dark/black square)
-          - 'board-frame': multi-layer box-shadow color tokens
-          - 'legal-dot': rgba-based dot overlay color  
-          - 'last-move-tint': warm green tint token
-          - 'check-glow': red glow hex for king check state
-          - 'gold-selected': selected piece highlight gold
-          - extend theme with custom board colors as Tailwind utility classes (e.g., bg-ivory-light, text-walnut-dark)
+T-04 ✓ Configure Tailwind custom color tokens for board + UI theme
+       File: src/app/globals.css (Tailwind v4 uses CSS-based @theme config, NOT tailwind.config.ts)
+       Tokens defined in :root and exposed via @theme inline:
+          --ivory-light      #f0d9b5     bg-ivory-light
+          --walnut-dark      #b58863     bg-walnut-dark
+          --board-frame      #5c3a1e     bg-board-frame (multi-layer box-shadow base color)
+          --legal-dot        rgba(0,0,0,0.25)   bg-legal-dot
+          --last-move-tint   rgba(155,199,110,0.55)  bg-last-move-tint
+          --check-glow       #e23a3a     shadow-check-glow / border-check-glow
+          --gold-selected    #f6c849     border-gold-selected / text-gold-selected
+       Verified: build passes; utility classes confirmed generated in .next/static/chunks output.
+       Side note: .board-container multi-layer box-shadow class also added here (originally T-06C scope) so the theme file is complete in one pass.
 
-T-05   Configure next.config.mjs or next.config.ts  
-       File: next.config.mjs (or .ts if tsconfig uses .ts extension for Next.js config)
-       Content: minimal/empty config export. Can be {} or omit entirely to keep zero-config Vercel deployability.
+T-05 ✓ Configure next.config.mjs or next.config.ts
+       File: next.config.ts
+       Content: empty NextConfig object — exactly what the scaffold produced and what the spec calls for ("minimal/empty config export").
+         import type { NextConfig } from "next";
+         const nextConfig: NextConfig = {
+           /* config options here */
+         };
+         export default nextConfig;
+       Verified: npm run build passes with zero config. Vercel-deployable as-is.
 
 
 PHASE 2: Public Assets & Global Styles              [Parallel A/B/C]
 ─────────────────────────────────────────────────────────────────────────────
 
-T-06A  Download Stockfish 16 WASM files to public/
-       File: public/stockfish.js, public/stockfish.wasm  
-       Source: https://github.com/nmrugg/stockfish.js/raw/master/stockfish.js (or equivalent Lichess stockfish.js releases) 
-                  + stockfish.wasm from same source. Verify versions match Stockfish 16.
-       Output: Two files in public/ that can be imported as Web Worker blobs via new URL('stockfish.js', import.meta.url).
+T-06A ✓ Download Stockfish 16 WASM files to public/
+       Source: nmrugg/stockfish.js branch Stockfish16.1 (maintained Chess.com port)
+       URLs:
+         https://raw.githubusercontent.com/nmrugg/stockfish.js/Stockfish16.1/src/stockfish-16.1-single.js
+         https://raw.githubusercontent.com/nmrugg/stockfish.js/Stockfish16.1/src/stockfish-16.1-single.wasm
+       Renamed to stockfish.js / stockfish.wasm so the shim's default locateFile target resolves correctly.
+       Sizes: stockfish.js 20,080 B, stockfish.wasm 69,434,982 B (~66 MB)
+       Build: Stockfish 16.1 single-threaded (works in standard Worker without COOP/COEP/SharedArrayBuffer)
+       Verified: file command confirms WebAssembly binary, magic bytes (\0asm) correct, shim header "Stockfish.js 16.1 (c) 2024, Chess.com, LLC — License: GPLv3"
+       License note: GPLv3 — keep engine files out of proprietary bundling.
 
-T-06B  Create puzzles.json with valid puzzle data in public/
-       File: public/puzzles.json
-       Format: Array of puzzle objects, each containing:
-          { id: number; fen: string; moves: string[]; rating?: number; theme?: string; }
-       Data: Include at least 5 puzzles of increasing difficulty to enable streak/session scoring.
+T-06B ✓ Create puzzles.json with valid puzzle data in public/
+       File: public/puzzles.json (2,102 bytes, 7 puzzles)
+       Source: Lichess puzzle database via HuggingFace datasets-server API
+       Each puzzle includes puzzleId (Lichess ID), id (sequential 1-7), fen, moves (full SAN solution including opponent responses), rating, themes.
+       Rating range: 526 → 1579 (ascending difficulty), mix of themes (mateIn1, mateIn2, smothered, fork, advantage, rookEndgame).
+       Verified: every puzzle round-trips through chess.js — FEN loads, all SAN moves apply cleanly from a fresh game instance.
+       Format note: `moves[]` contains BOTH player and opponent moves interleaved (Lichess convention). Downstream helpers advance board state by applying opponent moves between player moves.
 
-T-06C  Write src/app/globals.css with Tailwind imports + CSS board tokens  
-       File: src/app/globals.css
-       Content: 
-          @tailwind base;
-          @tailwind components;
-          @tailwind utilities;  
-         Body reset styles (margin 0, bg-base, text-primary, etc.)  
-         Custom class .board-container with multi-layer box-shadow for wooden frame depth effect.
-         Inline the custom color variables from tailwind.config.ts into :root CSS variables for square backgrounds: --light-squares: #f0d9b5; --dark-squares: #b58863;
+T-06C ✓ Write src/app/globals.css with Tailwind imports + CSS board tokens
+       File: src/app/globals.css (60 lines)
+       Tailwind v4 uses @import "tailwindcss" in place of @tailwind base/components/utilities (already done in T-04).
+       Added in T-06C pass:
+         - body { margin: 0; } explicit reset
+         - :root aliases --light-squares: #f0d9b5; and --dark-squares: #b58863; (spec-named)
+       Already done in T-04: 7 board tokens, @theme inline exports as Tailwind utilities, .board-container multi-layer box-shadow class.
+       Verified: npm run build passes.
 
 
 PHASE 3: Core Types & Library Layer                 [Sequential → Parallel → Sequential]
 ─────────────────────────────────────────────────────────────────────────────
 
-T-07   Define ALL shared TypeScript interfaces in lib/types.ts
-       File: src/lib/types.ts  
-       Interfaces/Types (all from AGENTS.md Zustand schema):
-         interface Move { san: string; lan: string; from: string; to: string; piece: PieceType; capture?: boolean; }
-         type PieceType = 'K'|'Q'|'R'|'B'|'N'|'P';
-         type BoardSquare = string;    // e.g., 'e4', 'a1'
-         interface GameState { fen: string; history: string[]; moveList: Move[]; status: GameStatus; }
-         type GameStatus = 'playing'|'check'|'checkmate'|'stalemate'|'draw'; 
-         interface EvaluationResult { cp: number|null; mateIn: number|null; pv: string[][]; bestMove: string; }  
-         interface Puzzle { id: number; fen: string; moves: string[]; rating?: number; theme?: string; }
-         interface StoreState { mode: 'practice'|'game'|'puzzle'; skillLevel: number; isThinking: boolean; ...all fields from AGENTS.md... }
-         enum MoveQuality { BEST = 'Best', GOOD = 'Good', INACCURACY = 'Inaccuracy', MISTAKE = 'Mistake', BLUNDER = 'Blunder' };  
+T-07 ✓ Define ALL shared TypeScript interfaces in lib/types.ts
+       File: src/lib/types.ts (AGENTS.md path — not the root lib/ that T-03 accidentally created per the original tasklist wording)
+       Interfaces/Types exported:
+         - PieceType, BoardSquare — primitives
+         - Move, GameState, GameStatus — game state
+         - EvaluationResult — engine output (cp, mateIn, pv, bestMove)
+         - MoveQuality enum — BEST/GOOD/INACCURACY/MISTAKE/BLUNDER
+         - Puzzle, GameMode — puzzle + mode types
+         - StoreState, StoreActions, Store — Zustand shape (data + actions + combined)
+       Constants: STARTING_FEN, DEFAULT_SKILL_LEVEL = 5
+       Additions beyond spec literal:
+         - StoreActions split out from StoreState so data/actions are cleanly typed for zustand's create<T>()
+         - GameMode type alias for 'practice'|'game'|'puzzle' (used in 3 places)
+         - puzzleStatus + currentPuzzleId + puzzleStep + streak on StoreState — needed by T-11B usePuzzle
+         - capturedPieces + updateCapturedPieces on StoreState/StoreActions — per amendment, keyed by side then piece letter, default { white: {}, black: {} }, updated by store from makeMove(), consumed by T-15F CapturedPieces
+         - capture?: boolean on Move (chess.js exposes this; spec says optional, included)
+         - themes?: string[] on Puzzle — added because real puzzles.json from T-06B has multi-theme arrays
+       Verified: npx tsc --noEmit clean (zero errors under strict mode), npm run build passes.
 
 T-08A  Implement store/gameStore.ts — Zustand store matching full schema from AGENTS.md
        File: src/store/gameStore.ts
@@ -93,11 +114,14 @@ T-08B  Implement lib/chess-game.ts — core chess game logic using chess.js v1.x
           - getLegalMoves(fen): string[] list of SAN moves for that position (via .moves({verbose:true}))
           - isValidMove(game, moveSan): boolean checking legality
           - executeMove(game, moveSan): returns updated Game object + Move[] array
-          - checkStatus(game): returns 'playing'|'check'|'checkmate'|'stalemate'|'draw' based on chess.js status
+          - checkStatus(game): returns 'playing'|'check'|'checkmate'|'stalemate'|'draw'
           - getBoardFen(game): string - extracts current FEN for Zustand update 
-          - getPieceAtSquare(game, square): returns piece char or null (for rendering)
-          - getCapturedPieces(game): Map<PieceType, number> of material captured by white and black
-          - calculateMoveQuality(actualSAN, bestSAN, cpDiff): MoveQuality enum - maps centipawn diff and deviation from best move to Best/Good/Inaccuracy/Mistake/Blunder
+          - getPieceAtSquare(game, square): returns piece char or null
+          - getCapturedPieces(game): returns { white: Partial<Record<PieceType, number>>, black: Partial<Record<PieceType, number>> } — white = pieces captured BY white, black = pieces captured BY black
+          - calculateMoveQuality(actualSAN, bestSAN, cpDiff): MoveQuality enum
+       ARCHITECTURE RULE: getCapturedPieces() result MUST be stored in Zustand store via a 
+       capturedPieces field. Components NEVER call chess-game.ts functions directly — 
+       they read from the store only. Wire this in T-09A.
 
 T-08C  Implement lib/puzzles.ts — puzzle helper functions + data loading
        File: src/lib/puzzles.ts
@@ -107,6 +131,16 @@ T-08C  Implement lib/puzzles.ts — puzzle helper functions + data loading
           - validatePlayerMove(game, playerSAN, puzzleSolution): boolean — compares playerSAN against expected moves list element-by-element  
           - getNextPuzzleIndex(currentIndex): number — next index wrapping around
           - getFullSolutionDisplay(puzzle): string[] — returns SAN moves as a formatted display array for the Give Up reveal
+
+T-08D  Create stub file for lib/opening-book.ts
+       File: src/lib/opening-book.ts
+       Content:
+          - Export a single empty placeholder function: 
+            export function getOpeningMove(_fen: string): string | null { return null; }
+          - Add a TODO comment: // Opening book deferred to v2 — stub prevents import errors
+          - Do NOT implement any actual opening logic
+          - Verified: npx tsc --noEmit clean, no import errors from any file referencing this module
+       Dependency: Run after T-07. Can be parallelized with T-08A/B/C.
 
 T-09A  Wire store actions to chess-game logic  
        File: src/lib/chess-game.ts, src/store/gameStore.ts (updates)
@@ -186,12 +220,16 @@ T-13   Implement components/Board/ChessSquare.tsx — React.memo square with hig
 T-14A  Implement components/Board/ChessBoard.tsx — 8x8 grid rendering  
        File: src/components/Board/ChessBoard.tsx 
        Content:
-          - Renders full board using nested mapping of ranks/files for ChessSquare components. Reads FEN string from store.state.fen or useGameState hook state to populate each square's piece char (K,Q,R,B,N,P,w/b)
-          - Handles click event flow: on first click, selects the corresponding square and stores in store.selectedSquare. On second click on same square does nothing. On second click on different square -> executes move via makeMove() hook + triggers Stockfish analysis  
-          - Promotes pawn modal trigger: when player initiates a pawn move to rank 7 or 8, pause execution and display PawnPromotionModal component as overlay. Wait for modal selection before finishing the move
-          - Board rendering loop generates 64 ChessSquare components in proper layout: 8x8 with correct rank/file orientation from FEN reading (left = file a, rightmost = file h)
-          - Add board orientation toggle (if black-to-move perspective): visually flips the board so 'a' file on right when rendering opponent's view (optional UX enhancement)
-          - Wrap in <div> with Tailwind class board-container per global.css for multi-layer wooden frame box-shadow effect
+          - Renders full board using nested mapping of ranks/files for ChessSquare components
+          - Reads FEN string from store.state.fen to populate each square's piece char
+          - Handles click event flow: first click selects square → stores in store.selectedSquare.
+            Second click on different square → executes move via makeMove() + triggers Stockfish
+          - Promotes pawn modal trigger: when player initiates pawn move to rank 1 or 8, 
+            pause execution and display PawnPromotionModal overlay. Wait for selection before finishing move
+          - Board rendering loop: 8x8 ChessSquare grid, rank 8 top → rank 1 bottom, file a left → file h right
+          - Wrap in <div className="board-container"> for wooden frame box-shadow effect
+          - DO NOT implement board orientation toggle — this is explicitly deferred to v2.
+            Always render from white's perspective (rank 8 at top).
 
 
 T-14B  Implement components/Board/PawnPromotionModal.tsx  
@@ -254,10 +292,16 @@ T-15E  Implement components/Panels/EngineLines.tsx
 T-15F  Implement components/Panels/CapturedPieces.tsx  
        File: src/components/Panels/CapturedPieces.tsx
        Content:
-          - Renders captured material for BOTH sides: white's captures (pieces they've eaten) vs black's captures. Group pieces by type and value descending (Queen, Rook, Bishop, Knight, Pawn order).
-          - Each piece shown as Small SVG rendering from ChessPieces component or a small inline SVG icon to keep component dependency lean. Alternatively read captured state via chessGame.getCapturedPieces(game) — but game logic lives in hooks so this component can only access stored pieces through store selectors for captured pieces (if added), or passing captured pieces via board/hook as props.
-          - Material difference indicator: "+2" means white has won 2 pieces more than black. Displayed as summary badge at top/bottom of captured panel. 
-          - Separate sections: 'Captured by White' and 'Captured by Black', each with piece icons displayed horizontally
+          - Reads store.capturedPieces.white and store.capturedPieces.black from Zustand — 
+            NEVER calls chess-game.ts getCapturedPieces() directly
+          - Renders captured material for both sides grouped by piece type, descending value 
+            order: Queen → Rook → Bishop → Knight → Pawn
+          - Each piece rendered as small SVG via ChessPieces.getPiece() helper
+          - Material difference badge: calculates point delta between white and black captures,
+            displays "+N" for the leading side
+          - Two sections: 'Captured by White' and 'Captured by Black', horizontal piece layout
+          - Hidden in Game Mode — page.tsx conditionally renders this component only when 
+            store.mode === 'practice'
 
 T-15G  Implement components/Puzzle/PuzzlePanel.tsx
        File: src/components/Puzzle/PuzzlePanel.tsx  
@@ -315,7 +359,7 @@ PHASE 8: Build Verification & QA (Parallel A-D)
 ─────────────────────────────────────────────────────────────────────────────
 
 T-17A  BUILD VERIFICATION — npm run build passes cleanly  
-       Command: cd chess-topia && npm install && npm run build  
+       Command: npm install && npm run build  (run from repo root)  
        Expected output: Zero TypeScript errors, zero linting violations under strict mode (no any usage), no runtime warnings compiled into production bundle
        If failures occur: fix reported issues iteratively until clean pass. Verify all Tailwind custom tokens resolve correctly at build time.
 

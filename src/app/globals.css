@@ -1,0 +1,60 @@
+@import "tailwindcss";
+
+:root {
+  --background: #ffffff;
+  --foreground: #171717;
+
+  /* ChessTopia board color tokens (T-04) */
+  --ivory-light: #f0d9b5;
+  --walnut-dark: #b58863;
+  --board-frame: #5c3a1e;
+  --legal-dot: rgba(0, 0, 0, 0.25);
+  --last-move-tint: rgba(155, 199, 110, 0.55);
+  --check-glow: #e23a3a;
+  --gold-selected: #f6c849;
+
+  /* T-06C spec-named aliases for the two board square colors */
+  --light-squares: #f0d9b5;
+  --dark-squares: #b58863;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+
+  /* Expose chess board tokens as Tailwind utility colors */
+  --color-ivory-light: var(--ivory-light);
+  --color-walnut-dark: var(--walnut-dark);
+  --color-board-frame: var(--board-frame);
+  --color-legal-dot: var(--legal-dot);
+  --color-last-move-tint: var(--last-move-tint);
+  --color-check-glow: var(--check-glow);
+  --color-gold-selected: var(--gold-selected);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0a0a0a;
+    --foreground: #ededed;
+  }
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+/* Multi-layer wooden frame box-shadow for the chess board (T-06C, set up early) */
+.board-container {
+  box-shadow:
+    0 0 0 2px var(--board-frame),
+    0 0 0 6px #3d2410,
+    0 0 0 8px var(--board-frame),
+    0 8px 24px rgba(0, 0, 0, 0.45),
+    inset 0 0 12px rgba(0, 0, 0, 0.15);
+  border-radius: 4px;
+}
