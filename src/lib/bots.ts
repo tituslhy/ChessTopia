@@ -1,4 +1,6 @@
 import type { Chess, Move } from "chess.js";
+import { bookMoves, type Book } from "./book";
+import { habitsOf, INSTINCT } from "./habits";
 import { toCp, type EngineLine } from "./uci";
 
 export type Temperament = "attacker" | "turtle" | "trader" | "wildcard" | "allrounder";
@@ -69,11 +71,11 @@ export interface Bot {
   nodes: number;
   /** How many candidate moves the bot weighs up. */
   lines: number;
-  /** Sloppiness in centipawns: higher picks worse moves more often. */
-  temp: number;
-  /** Chance per move of a lapse, when the bot plays with `slipTemp` instead. */
-  slip: number;
-  slipTemp: number;
+  /**
+   * How much a worse move puts this bot off. Fitted to real games, people run
+   * from about 1.5 at 800 to 3.5 at 2200.
+   */
+  sharp: number;
   /** Favourite first moves in UCI form. */
   opening: { white: string[]; vsE4: string[]; vsD4: string[] };
 }
@@ -82,114 +84,86 @@ export const BOTS: Bot[] = [
   {
     id: "pip",
     name: "Pip",
-    rating: 200,
+    rating: 500,
     temperament: "wildcard",
     piece: "p",
     colors: ["#ffd65c", "#e8772e"],
     tagline: "Hatched yesterday. Knows how the horsey moves.",
     style: "Leaves pieces lying around like socks",
-    nodes: 1500,
-    lines: 40,
-    temp: 270,
-    slip: 0.42,
-    slipTemp: 1400,
+    nodes: 3000,
+    lines: 60,
+    sharp: 0.12,
     opening: { white: ["e2e4", "a2a4", "h2h4"], vsE4: ["e7e5", "a7a5"], vsD4: ["d7d5", "h7h5"] },
   },
   {
     id: "shelly",
     name: "Shelly",
-    rating: 400,
+    rating: 500,
     temperament: "turtle",
     piece: "p",
     colors: ["#9ccc65", "#3f7d3a"],
     tagline: "Moves one square at a time. On purpose.",
     style: "Tucks in behind her pawns and waits",
-    nodes: 1500,
-    lines: 40,
-    temp: 195,
-    slip: 0.28,
-    slipTemp: 900,
+    nodes: 3000,
+    lines: 60,
+    sharp: 0.35,
     opening: { white: ["e2e3", "d2d3"], vsE4: ["e7e6", "d7d6"], vsD4: ["e7e6", "d7d6"] },
   },
   {
     id: "rocket",
     name: "Rocket",
-    rating: 600,
+    rating: 750,
     temperament: "attacker",
     piece: "n",
     colors: ["#ff6b4a", "#a3223f"],
     tagline: "Sees a check, gives the check. Asks questions never.",
     style: "Throws everything at your king by move six",
-    nodes: 2000,
-    lines: 40,
-    temp: 150,
-    slip: 0.18,
-    slipTemp: 600,
+    nodes: 3000,
+    lines: 60,
+    sharp: 0.75,
     opening: { white: ["e2e4"], vsE4: ["e7e5", "d7d5"], vsD4: ["e7e5", "f7f5"] },
   },
   {
     id: "mabel",
     name: "Mabel",
-    rating: 850,
+    rating: 950,
     temperament: "trader",
     piece: "b",
     colors: ["#f7a8c4", "#a4508b"],
     tagline: "Plays between knitting rows. Do not mention her queen.",
     style: "Swaps pieces off politely until it's just kings",
-    nodes: 2000,
-    lines: 40,
-    temp: 120,
-    slip: 0.15,
-    slipTemp: 500,
+    nodes: 3000,
+    lines: 60,
+    sharp: 1.25,
     opening: { white: ["d2d4", "e2e4"], vsE4: ["e7e5"], vsD4: ["d7d5"] },
   },
   {
     id: "bruno",
     name: "Bruno",
-    rating: 950,
+    rating: 1050,
     temperament: "turtle",
     piece: "r",
     colors: ["#c98f5a", "#6b3d1f"],
     tagline: "Built like a rook. Thinks like one too.",
     style: "A wall with a name tag",
-    nodes: 2500,
-    lines: 30,
-    temp: 98,
-    slip: 0.11,
-    slipTemp: 420,
+    nodes: 3500,
+    lines: 60,
+    sharp: 1.55,
     opening: { white: ["d2d4"], vsE4: ["e7e6", "c7c6"], vsD4: ["d7d5"] },
   },
   {
     id: "ziggy",
     name: "Ziggy",
-    rating: 1000,
+    rating: 1100,
     temperament: "wildcard",
     piece: "n",
     colors: ["#c792ea", "#5b2a86"],
     tagline: "Has a trap for that. Has a trap for everything.",
     style: "Strange openings, sneaky threats",
-    nodes: 2500,
-    lines: 30,
-    temp: 96,
-    slip: 0.1,
-    slipTemp: 420,
+    nodes: 3500,
+    lines: 60,
+    sharp: 1.7,
     opening: { white: ["b2b4", "f2f4"], vsE4: ["d7d5", "b8c6"], vsD4: ["e7e5", "b7b5"] },
-  },
-  {
-    id: "olive",
-    name: "Olive",
-    rating: 1200,
-    temperament: "allrounder",
-    piece: "b",
-    colors: ["#c0ca4a", "#4f6b1f"],
-    tagline: "Read one opening book. Will tell you about it.",
-    style: "Tidy openings, wobbly middlegames",
-    nodes: 3000,
-    lines: 24,
-    temp: 78,
-    slip: 0.07,
-    slipTemp: 350,
-    opening: { white: ["e2e4"], vsE4: ["c7c6"], vsD4: ["g8f6"] },
   },
   {
     id: "blaze",
@@ -200,43 +174,51 @@ export const BOTS: Bot[] = [
     colors: ["#ffa726", "#c62828"],
     tagline: "Castling is for people with something to lose.",
     style: "Pawn storms, sacrifices, no regrets",
-    nodes: 3000,
-    lines: 24,
-    temp: 76,
-    slip: 0.07,
-    slipTemp: 350,
+    nodes: 4000,
+    lines: 40,
+    sharp: 2.35,
     opening: { white: ["e2e4", "f2f4"], vsE4: ["c7c5"], vsD4: ["f7f5"] },
+  },
+  {
+    id: "olive",
+    name: "Olive",
+    rating: 1300,
+    temperament: "allrounder",
+    piece: "b",
+    colors: ["#c0ca4a", "#4f6b1f"],
+    tagline: "Read one opening book. Will tell you about it.",
+    style: "Tidy openings, wobbly middlegames",
+    nodes: 4000,
+    lines: 40,
+    sharp: 2.2,
+    opening: { white: ["e2e4"], vsE4: ["c7c6"], vsD4: ["g8f6"] },
   },
   {
     id: "mortimer",
     name: "Mortimer",
-    rating: 1350,
+    rating: 1400,
     temperament: "turtle",
     piece: "k",
     colors: ["#90a4ae", "#37474f"],
     tagline: "Has not left his castle since the last eclipse.",
     style: "Locks the position and dares you to break it",
     nodes: 4000,
-    lines: 20,
-    temp: 67,
-    slip: 0.05,
-    slipTemp: 300,
+    lines: 40,
+    sharp: 2.4,
     opening: { white: ["d2d4"], vsE4: ["e7e6"], vsD4: ["d7d5"] },
   },
   {
     id: "dex",
     name: "Dex",
-    rating: 1450,
+    rating: 1400,
     temperament: "attacker",
     piece: "n",
     colors: ["#38c6d9", "#1c4f8a"],
     tagline: "Plays 400 blitz games a week. Sleeps for none of them.",
     style: "Sharp tactics, zero patience",
-    nodes: 4000,
-    lines: 20,
-    temp: 65,
-    slip: 0.05,
-    slipTemp: 300,
+    nodes: 5000,
+    lines: 40,
+    sharp: 2.8,
     opening: { white: ["e2e4"], vsE4: ["c7c5"], vsD4: ["g8f6"] },
   },
   {
@@ -249,10 +231,8 @@ export const BOTS: Bot[] = [
     tagline: "Smiles warmly while taking your bishop pair.",
     style: "Squeezes a little more every move",
     nodes: 6000,
-    lines: 16,
-    temp: 54,
-    slip: 0.03,
-    slipTemp: 250,
+    lines: 30,
+    sharp: 3.9,
     opening: { white: ["c2c4", "g1f3"], vsE4: ["c7c5"], vsD4: ["g8f6"] },
   },
   {
@@ -265,74 +245,64 @@ export const BOTS: Bot[] = [
     tagline: "Has been staring at move 14 since 1987.",
     style: "Trades down, then grinds the endgame",
     nodes: 7000,
-    lines: 12,
-    temp: 45,
-    slip: 0.02,
-    slipTemp: 180,
+    lines: 24,
+    sharp: 5,
     opening: { white: ["d2d4"], vsE4: ["e7e5"], vsD4: ["d7d5"] },
   },
   {
     id: "nix",
     name: "Nix",
-    rating: 2100,
+    rating: 2050,
     temperament: "wildcard",
     piece: "b",
     colors: ["#66d9a8", "#1b5e57"],
     tagline: "Is that a mistake or bait? Yes.",
     style: "Offers gifts you should not open",
     nodes: 8000,
-    lines: 12,
-    temp: 41,
-    slip: 0.015,
-    slipTemp: 150,
+    lines: 20,
+    sharp: 5.5,
     opening: { white: ["b2b3", "f2f4"], vsE4: ["d7d5", "g8f6"], vsD4: ["c7c5", "e7e5"] },
   },
   {
     id: "nadia",
     name: "Nadia",
-    rating: 2200,
+    rating: 2100,
     temperament: "attacker",
     piece: "q",
     colors: ["#e0559a", "#4d1468"],
     tagline: "Sacrifices first, apologises never.",
     style: "Opens lines to your king and moves in",
     nodes: 9000,
-    lines: 10,
-    temp: 37,
-    slip: 0.01,
-    slipTemp: 130,
+    lines: 20,
+    sharp: 6,
     opening: { white: ["e2e4"], vsE4: ["c7c5"], vsD4: ["g8f6"] },
   },
   {
     id: "quill",
     name: "Professor Quill",
-    rating: 2550,
+    rating: 2500,
     temperament: "allrounder",
     piece: "b",
     colors: ["#6fb98f", "#12403a"],
     tagline: "Your blunder will be on the exam.",
     style: "Punishes every loose move",
     nodes: 14000,
-    lines: 6,
-    temp: 30,
-    slip: 0,
-    slipTemp: 0,
+    lines: 10,
+    sharp: 6.8,
     opening: { white: ["d2d4", "g1f3"], vsE4: ["e7e5", "c7c6"], vsD4: ["g8f6"] },
   },
   {
     id: "aldous",
     name: "Sir Aldous",
-    rating: 2750,
+    rating: 2700,
     temperament: "turtle",
     piece: "r",
     colors: ["#b7a58a", "#4b3a2b"],
     tagline: "The drawbridge is up. It has always been up.",
     style: "Gives you nothing, then takes one pawn",
     nodes: 18000,
-    lines: 5,
-    temp: 25,
-    slip: 0,
-    slipTemp: 0,
+    lines: 8,
+    sharp: 8.6,
     opening: { white: ["d2d4"], vsE4: ["e7e6", "c7c6"], vsD4: ["e7e6"] },
   },
   {
@@ -345,10 +315,8 @@ export const BOTS: Bot[] = [
     tagline: "You were invited to dinner. You are dinner.",
     style: "Elegant, cold, almost flawless",
     nodes: 24000,
-    lines: 4,
-    temp: 19,
-    slip: 0,
-    slipTemp: 0,
+    lines: 6,
+    sharp: 9.2,
     opening: { white: ["d2d4", "e2e4"], vsE4: ["c7c5", "e7e5"], vsD4: ["g8f6"] },
   },
   {
@@ -362,9 +330,7 @@ export const BOTS: Bot[] = [
     style: "No mercy whatsoever",
     nodes: 400000,
     lines: 1,
-    temp: 0,
-    slip: 0,
-    slipTemp: 0,
+    sharp: 15,
     opening: { white: [], vsE4: [], vsD4: [] },
   },
 ];
@@ -389,9 +355,12 @@ const distance = (a: string, b: string) =>
   Math.max(Math.abs(a.charCodeAt(0) - b.charCodeAt(0)), Math.abs(Number(a[1]) - Number(b[1])));
 
 /** How much each legal move appeals to a temperament, in centipawns. */
-export function appeal(game: Chess, temperament: Temperament): Map<string, number> {
+export function appeal(
+  game: Chess,
+  temperament: Temperament,
+  moves = game.moves({ verbose: true }),
+): Map<string, number> {
   const t = TEMPERAMENTS[temperament].taste;
-  const moves = game.moves({ verbose: true });
   const them = game.turn() === "w" ? "b" : "w";
   const king = game.findPiece({ type: "k", color: them })[0];
   const depth = (sq: string) => (them === "b" ? Number(sq[1]) : 9 - Number(sq[1]));
@@ -411,33 +380,63 @@ export function appeal(game: Chess, temperament: Temperament): Map<string, numbe
   return new Map(moves.map((m) => [m.lan, score(m)]));
 }
 
+/** Style bonuses are in centipawns. This turns them into the units the choice is made in. */
+const TASTE = 0.02;
+
+function draw(options: { move: string; pull: number }[], rng: () => number): string | null {
+  if (options.length === 0) return null;
+  const top = Math.max(...options.map((o) => o.pull));
+  const weights = options.map((o) => Math.exp(o.pull - top));
+  let roll = rng() * weights.reduce((a, b) => a + b, 0);
+  const i = weights.findIndex((w) => (roll -= w) <= 0);
+  return options.at(i)!.move;
+}
+
+/** Follow the openings people of this level play, leaning towards what suits the bot's style. */
+export function bookMove(bot: Bot, book: Book, game: Chess, rng: () => number): string | null {
+  const known = bookMoves(book, bot.rating, game.fen());
+  if (known.length === 0) return null;
+  const taste = appeal(game, bot.temperament);
+  return draw(
+    known
+      .filter(([move]) => taste.has(move))
+      .map(([move, share]) => ({ move, pull: Math.log(share) + taste.get(move)! * TASTE })),
+    rng,
+  );
+}
+
 /**
- * Pick a move the way this bot would. Every candidate gets a weight that falls
- * off with how much it gives away, so weaker bots drift towards worse moves
- * instead of alternating between perfect play and random nonsense. Taste nudges
- * the weights, which is what makes a turtle play like a turtle.
+ * Pick a move the way a person might. Three things pull on every candidate: how
+ * much it gives away, the instincts people share (take back, get your pieces
+ * out, don't undo what you just did) and the bot's own taste. Weaker bots mind
+ * giving things away less, so they go wrong where people do.
  */
 export function chooseMove(
   bot: Bot,
   lines: EngineLine[],
-  taste: ReadonlyMap<string, number>,
+  game: Chess,
   rng: () => number,
 ): string | null {
   if (lines.length === 0) return null;
-  const temp = rng() < bot.slip ? bot.slipTemp : bot.temp;
-  // Sharper bots hold their taste in check, or style would cost them their strength.
-  const strength = Math.min(1.6, 0.45 + temp / 60);
-  const scored = lines.map((l) => ({
-    move: l.pv[0],
-    value: toCp(l.score) + (taste.get(l.pv[0]) ?? 0) * strength,
-  }));
-  const best = Math.max(...scored.map((s) => s.value));
-  if (temp <= 0) return scored.find((s) => s.value === best)!.move;
-  const weights = scored.map((s) => Math.exp((s.value - best) / temp));
-  let roll = rng() * weights.reduce((a, b) => a + b, 0);
-  for (let i = 0; i < scored.length; i++) {
-    roll -= weights[i];
-    if (roll <= 0) return scored[i].move;
-  }
-  return scored[scored.length - 1].move;
+  if (lines.length === 1) return lines[0].pv[0];
+  const best = Math.max(...lines.map((l) => toCp(l.score)));
+  const legal = game.moves({ verbose: true });
+  const taste = appeal(game, bot.temperament, legal);
+  const habits = habitsOf(game, legal);
+  // Absolute beginners haven't picked up the instincts yet either.
+  const sense = Math.min(1, bot.sharp);
+  return draw(
+    lines.map((l) => {
+      const move = l.pv[0];
+      const instinct = (habits.get(move) ?? []).reduce((sum, h) => sum + INSTINCT[h], 0);
+      return {
+        move,
+        pull:
+          -bot.sharp * Math.log1p((best - toCp(l.score)) / 150) +
+          instinct * sense +
+          (taste.get(move) ?? 0) * TASTE,
+      };
+    }),
+    rng,
+  );
 }

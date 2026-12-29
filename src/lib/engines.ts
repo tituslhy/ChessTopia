@@ -1,4 +1,5 @@
-import { appeal, chooseMove, openingMove, type Bot } from "./bots";
+import { loadBook } from "./book";
+import { bookMove, chooseMove, openingMove, type Bot } from "./bots";
 import { Engine } from "./engine";
 import { Chess } from "chess.js";
 
@@ -18,15 +19,16 @@ export async function botMove(
   moves: string[],
   signal: AbortSignal,
 ): Promise<string | null> {
-  if (!startFen) {
-    const book = openingMove(bot, moves, Math.random);
-    if (book) return book;
-  }
   const game = new Chess(startFen);
   moves.forEach((m) => game.move(m));
+  if (!startFen) {
+    const known =
+      openingMove(bot, moves, Math.random) ?? bookMove(bot, await loadBook(), game, Math.random);
+    if (known) return known;
+  }
   const { lines, best } = await engineFor("bot").search(game.fen(), `nodes ${bot.nodes}`, {
     multipv: bot.lines,
     signal,
   });
-  return chooseMove(bot, lines, appeal(game, bot.temperament), Math.random) ?? best;
+  return chooseMove(bot, lines, game, Math.random) ?? best;
 }

@@ -4,8 +4,8 @@
  * - Built files (their names change with their content) and the engine: saved copy first.
  * - Puzzles: saved copy straight away, refreshed in the background.
  */
-const CACHE = "chesstopia-1";
-const CORE = ["/", "/manifest.webmanifest", "/icon.svg", "/puzzles/index.json"];
+const CACHE = "chesstopia-2";
+const CORE = ["/", "/manifest.webmanifest", "/icon.svg", "/puzzles/index.json", "/book.json"];
 const ENGINE = ["/engine/stockfish-19-lite-single.js", "/engine/stockfish-19-lite-single.wasm"];
 
 self.addEventListener("install", (e) => {
@@ -19,7 +19,9 @@ self.addEventListener("install", (e) => {
       await cache.addAll(built);
       for (const css of built.filter((f) => f.endsWith(".css"))) {
         const text = await (await cache.match(css)).text();
-        const fonts = [...text.matchAll(/url\((\/assets\/[^)]*latin-wght[^)]*)\)/g)].map((m) => m[1]);
+        const fonts = [...text.matchAll(/url\((\/assets\/[^)]*latin-wght[^)]*)\)/g)].map(
+          (m) => m[1],
+        );
         await Promise.allSettled(fonts.map((f) => cache.add(f)));
       }
       const { bands } = await (await cache.match("/puzzles/index.json")).json();

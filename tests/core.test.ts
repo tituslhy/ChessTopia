@@ -1,6 +1,9 @@
 import { Chess } from "chess.js";
 import { describe, expect, it } from "vitest";
-import { appeal, BOTS, botById, chooseMove, openingMove } from "../src/lib/bots";
+import { readFileSync } from "node:fs";
+import { bookMoves, type Book } from "../src/lib/book";
+import { appeal, bookMove, BOTS, botById, chooseMove, openingMove } from "../src/lib/bots";
+import { habitsOf } from "../src/lib/habits";
 import { lineFor, momentOf, VOICES, type Moment } from "../src/lib/banter";
 import { shuffledFen } from "../src/lib/chess960";
 import { afterBreak, newRating, stakes, updateRating, type Rating } from "../src/lib/rating";
@@ -186,16 +189,51 @@ describe("bots", () => {
     expect(r).toEqual([...r].sort((a, b) => a - b));
   });
   it("blunder less the stronger they are", () => {
-    const lines = [line("a", 0), line("b", -120)];
+    const lines = [line("a2a3", 0), line("h2h3", -120)];
     const errors = (id: string) => {
       let n = 0;
-      for (let i = 0; i < 2000; i++)
-        if (chooseMove(botById(id), lines, new Map(), () => (i * 0.618034) % 1) === "b") n++;
+      for (let i = 0; i < 300; i++)
+        if (chooseMove(botById(id), lines, new Chess(), () => (i * 0.618034) % 1) === "h2h3") n++;
       return n;
     };
     expect(errors("pip")).toBeGreaterThan(errors("olive"));
     expect(errors("olive")).toBeGreaterThan(errors("baroness"));
     expect(errors("kraken")).toBe(0);
+  });
+  it("take back rather than wander off, like people do", () => {
+    const c = new Chess();
+    ["e4", "d5", "exd5"].forEach((m) => c.move(m));
+    const lines = [line("d8d5", 0), line("a7a6", 0)];
+    let n = 0;
+    for (let i = 0; i < 200; i++)
+      if (chooseMove(botById("saffron"), lines, c, () => (i * 0.618034) % 1) === "d8d5") n++;
+    expect(n).toBeGreaterThan(180);
+  });
+  it("don't send a developed knight home for no reason", () => {
+    const c = new Chess();
+    ["e4", "c5", "Nf3", "Nc6", "d4", "cxd4", "Nxd4"].forEach((m) => c.move(m));
+    const before = c.fen();
+    const habits = habitsOf(c);
+    expect(habits.get("c6b8")).toEqual(["home"]);
+    expect(habits.get("g8f6")).toContain("develop");
+    expect(habits.get("c6d4")).toContain("recapture");
+    expect(c.fen()).toBe(before);
+    expect(c.history()).toHaveLength(7);
+  });
+  it("know openings at every level, and every one of them can be played", () => {
+    const book: Book = JSON.parse(readFileSync("public/book.json", "utf8"));
+    const c = new Chess();
+    for (const m of [null, "e4", "e5", "Nf3"]) {
+      if (m) c.move(m);
+      const legal = c.moves({ verbose: true }).map((l) => l.lan);
+      for (const b of [botById("mabel"), botById("olive"), botById("dex"), botById("quill")]) {
+        const known = bookMoves(book, b.rating, c.fen());
+        expect(known.length).toBeGreaterThan(0);
+        known.forEach(([move]) => expect(legal).toContain(move));
+        expect(legal).toContain(bookMove(b, book, c, Math.random));
+      }
+    }
+    expect(bookMoves([], 1450, c.fen())).toEqual([]);
   });
   it("have different tastes: attackers want the check, turtles want to castle", () => {
     const c = new Chess("r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 2 3");

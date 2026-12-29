@@ -9,7 +9,8 @@
  */
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { Chess } from "chess.js";
-import { appeal, BOTS, chooseMove, openingMove, type Bot } from "../src/lib/bots";
+import type { Book } from "../src/lib/book";
+import { bookMove, BOTS, chooseMove, openingMove, type Bot } from "../src/lib/bots";
 import { NodeEngine } from "./engine-node";
 
 type Player = { key: string; bot?: Bot; elo?: number };
@@ -19,6 +20,7 @@ const minutes = Number(process.argv[2] ?? 10);
 const file = process.argv[3] ?? "/tmp/calibration.jsonl";
 const ANCHORS = [1320, 1500, 1700, 1900, 2100, 2300, 2500, 2800];
 const LANES = 4;
+const BOOK: Book = JSON.parse(readFileSync("public/book.json", "utf8"));
 
 const players: Player[] = [
   ...BOTS.map((bot) => ({ key: bot.id, bot })),
@@ -35,20 +37,19 @@ function anchorDepth(elo: number) {
 async function pickMove(engine: NodeEngine, p: Player, game: Chess, history: string[]) {
   if (p.elo) return (await engine.search(game.fen(), `depth ${anchorDepth(p.elo)}`)).best;
   const bot = p.bot!;
-  const book = openingMove(bot, history, Math.random);
-  if (book) return book;
+  const known = openingMove(bot, history, Math.random) ?? bookMove(bot, BOOK, game, Math.random);
+  if (known) return known;
   const { lines, best } = await engine.search(game.fen(), `nodes ${bot.nodes}`, bot.lines);
-  return chooseMove(bot, lines, appeal(game, bot.temperament), Math.random) ?? best;
+  return chooseMove(bot, lines, game, Math.random) ?? best;
 }
 
-async function play(white: Player, black: Player): Promise<Result> {
-  const engines = [new NodeEngine(), new NodeEngine()];
+async function play(engines: NodeEngine[], white: Player, black: Player): Promise<Result> {
   const sides = [white, black];
-  sides.forEach((p, i) => {
-    if (!p.elo) return;
-    engines[i].send("setoption name UCI_LimitStrength value true");
-    engines[i].send(`setoption name UCI_Elo value ${p.elo}`);
-  });
+  for (const [i, p] of sides.entries()) {
+    engines[i].send(`setoption name UCI_LimitStrength value ${p.elo ? "true" : "false"}`);
+    if (p.elo) engines[i].send(`setoption name UCI_Elo value ${p.elo}`);
+    await engines[i].newGame();
+  }
   const game = new Chess();
   const history: string[] = [];
   while (!game.isGameOver() && history.length < 300) {
@@ -58,7 +59,6 @@ async function play(white: Player, black: Player): Promise<Result> {
     history.push(move);
     game.move(move);
   }
-  engines.forEach((e) => e.quit());
   const s = game.isCheckmate() ? (game.turn() === "w" ? 0 : 1) : 0.5;
   return { w: white.key, b: black.key, s, moves: history.join(" ") };
 }
@@ -127,8 +127,10 @@ function report() {
 async function main() {
   const end = Date.now() + minutes * 60_000;
   const lane = async () => {
-    while (Date.now() < end) {
-      const elo = fit(load().slice(-3000)).elo;
+    const engines = [new NodeEngine(), new NodeEngine()];
+    let elo = fit(load()).elo;
+    for (let n = 1; Date.now() < end; n++) {
+      if (n % 5 === 0) elo = fit(load()).elo;
       // The Kraken searches far longer than the rest, so it gets fewer games.
       const slow = Math.random() < 0.02 ? 0 : 1;
       const a = players[Math.floor(Math.random() * (BOTS.length - slow))];
@@ -142,8 +144,9 @@ async function main() {
         .slice(0, 5);
       const b = near[Math.floor(Math.random() * near.length)];
       const [w, bl] = Math.random() < 0.5 ? [a, b] : [b, a];
-      appendFileSync(file, JSON.stringify(await play(w, bl)) + "\n");
+      appendFileSync(file, JSON.stringify(await play(engines, w, bl)) + "\n");
     }
+    engines.forEach((e) => e.quit());
   };
   if (minutes > 0) await Promise.all(Array.from({ length: LANES }, lane));
   report();
