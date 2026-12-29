@@ -1,7 +1,7 @@
 import { Chess } from "chess.js";
 import { describe, expect, it } from "vitest";
 import { appeal, BOTS, botById, chooseMove, openingMove } from "../src/lib/bots";
-import { lineFor, momentOf, type Moment } from "../src/lib/banter";
+import { lineFor, momentOf, VOICES, type Moment } from "../src/lib/banter";
 import { shuffledFen } from "../src/lib/chess960";
 import { afterBreak, newRating, stakes, updateRating, type Rating } from "../src/lib/rating";
 import { paceFactor, targetMs } from "../src/lib/pace";
@@ -272,6 +272,17 @@ describe("banter", () => {
     ];
     for (const b of BOTS)
       for (const m of moments) expect(lineFor(b, m, new Set()), `${b.id} ${m}`).toBeTruthy();
+  });
+  it("keeps swearing rare", () => {
+    const rude = /fuck|shit|bitch|bastard|damn|bugger|bloody|\bhell\b|piss|\bass\b|asshole/i;
+    for (const [id, voice] of Object.entries(VOICES)) {
+      const hits = Object.entries(voice).flatMap(([moment, lines]) =>
+        lines.filter((l) => rude.test(l)).map(() => moment),
+      );
+      expect(hits.length, id).toBeLessThanOrEqual(1);
+      for (const often of ["hello", "takes", "loses", "checks", "checked"])
+        expect(hits, id).not.toContain(often);
+    }
   });
   it("never repeats itself in a game", () => {
     const said = new Set<string>();

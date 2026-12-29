@@ -137,7 +137,7 @@ function SettingsPanel({ settings }: { settings: Settings }) {
       <Toggle label="Sounds" on={settings.sound} onChange={(v) => set({ sound: v })} />
       <Toggle
         label="Bots talk during games"
-        hint="They swear. They can't hear you."
+        hint="Trash talk included. They can't hear you."
         on={settings.chat}
         onChange={(v) => set({ chat: v })}
       />
