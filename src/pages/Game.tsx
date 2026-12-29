@@ -25,6 +25,8 @@ import { lineFor } from "../lib/banter";
 import { useLookBack } from "../lib/useLookBack";
 import { useChat } from "../lib/useChat";
 import { useGame } from "../lib/useGame";
+import { useInsights } from "../lib/useInsights";
+import type { Score } from "../lib/uci";
 import { startGame } from "./Play";
 
 const VALUES: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9 };
@@ -152,14 +154,22 @@ export function sanList(startFen: string | undefined, moves: string[]) {
   return moves.map((m) => c.move(m).san);
 }
 
-export function GameScreen({ live }: { live: LiveGame }) {
+export function GameScreen({
+  live,
+  spin,
+  onSpin,
+}: {
+  live: LiveGame;
+  /** The player turned the board round. */
+  spin: boolean;
+  onSpin: (on: boolean) => void;
+}) {
   useEffect(() => void window.scrollTo(0, 0), []);
   const { at: ply, goTo, browsing } = useLookBack(live.moves.length);
   const fens = useMemo(() => positions(live), [live.startFen, live.moves]);
   const g = useGame(live, fens[ply]);
   const messages = useChat(live);
   const chatOn = useStore((s) => s.settings.chat);
-  const [spin, setSpin] = useState(false);
   const [hint, setHint] = useState<string | null>(null);
   const [sure, setSure] = useState(false);
   const [dismissed, setDismissed] = useState(-1);
@@ -319,7 +329,7 @@ export function GameScreen({ live }: { live: LiveGame }) {
                 <Icon name="bulb" /> Hint
               </button>
             )}
-            <button className="quiet" onClick={() => setSpin(!spin)}>
+            <button className="quiet" onClick={() => onSpin(!spin)}>
               <Icon name="flip" /> Flip
             </button>
             <button
@@ -349,10 +359,26 @@ export function GameScreen({ live }: { live: LiveGame }) {
   );
 }
 
+/** The score of a position with nothing left to play, or null if the game could have gone on. */
+function finalScore(fen: string): Score | null {
+  const g = newGame(fen);
+  if (g.isCheckmate()) return { type: "mate", value: g.turn() === "w" ? -1 : 1 };
+  return g.isDraw() ? { type: "cp", value: 0 } : null;
+}
+
 /** Your result, in terms of how the bot takes it. */
 const SAYS = { win: "lost", loss: "won", draw: "drew" } as const;
 const HEADLINE = { win: "You won", loss: "You lost", draw: "Drawn" };
-export function GameOver({ game, onClose }: { game: GameRecord; onClose: () => void }) {
+/** Laid out just like the game it follows, so the board stays exactly where it was. */
+export function GameOver({
+  game,
+  spin,
+  onClose,
+}: {
+  game: GameRecord;
+  spin: boolean;
+  onClose: () => void;
+}) {
   useEffect(() => void window.scrollTo(0, 0), []);
   const bot = botById(game.botId);
   const fen = useMemo(() => positions(game).at(-1)!, [game]);
@@ -362,15 +388,44 @@ export function GameOver({ game, onClose }: { game: GameRecord; onClose: () => v
   const peak = useStore((s) => s.ratings[ratingKey(game)].peak);
   const isPeak = game.delta !== undefined && game.delta > 0 && game.ratingAfter === peak;
   const line = lineFor(bot, SAYS[game.result], new Set(), () => 0);
+  const taken = useCaptures(fen, game.startFen);
+  const flipped = (game.color === "b") !== spin;
+  const final = useMemo(() => finalScore(fen), [fen]);
+  const bar = !game.rated && game.assists.evalBar;
+  const insight = useInsights([fen], bar && !final ? 1 : 0)[fen];
+  const usual = useStore((s) => Math.round(s.ratings[ratingKey(game)].r));
+  const seat = (side: "w" | "b") => {
+    const isMe = side === game.color;
+    const ms = game.tc && game.clocks ? game.clocks[side] : null;
+    return (
+      <Seat
+        name={isMe ? "You" : bot.name}
+        note={isMe ? `${game.rated ? (game.ratingAfter ?? usual) : "practice"}` : `${bot.rating}`}
+        face={isMe ? undefined : <BotFace bot={bot} size={44} />}
+        taken={taken[side]}
+        takenColor={side === "w" ? "b" : "w"}
+        lead={side === "w" ? taken.lead : -taken.lead}
+        clock={ms === null ? null : clockText(ms)}
+        active={false}
+        says={isMe || !chat ? undefined : (line ?? null)}
+        low={ms !== null && ms < lowMs(game.tc)}
+      />
+    );
+  };
   return (
-    <div className="split">
+    <div className="split game">
       <div className="stage">
-        <Board
-          fen={fen}
-          flipped={game.color === "b"}
-          movable={null}
-          lastMove={last ? squaresOf(last, sans.at(-1)!) : null}
-        />
+        {seat(flipped ? "w" : "b")}
+        <div className="board-row">
+          {bar && <EvalBar score={final ?? insight?.score} flipped={flipped} />}
+          <Board
+            fen={fen}
+            flipped={flipped}
+            movable={null}
+            lastMove={last ? squaresOf(last, sans.at(-1)!) : null}
+          />
+        </div>
+        {seat(flipped ? "b" : "w")}
       </div>
       <div className="side">
         <section className={`panel verdict ${game.result}`}>

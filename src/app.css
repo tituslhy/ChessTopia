@@ -1346,6 +1346,16 @@ progress::-moz-progress-bar {
 .verdict > p.bubble {
   color: var(--bg);
 }
+/* On phones the bot says it next to its face, as it does during the game. */
+@media (max-width: 859px) {
+  .verdict > p.bubble {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
 @keyframes pop {
   from {
     opacity: 0;

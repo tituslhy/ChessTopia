@@ -47,12 +47,17 @@ export function startGame(from: GameSetup, color: "w" | "b" = from.color) {
 export function Play() {
   const live = useStore((s) => s.live);
   const [playing, setPlaying] = useState<string | null>(null);
+  // Kept here so the board doesn't turn round when the game ends.
+  const [spin, setSpin] = useState(false);
   const finished = useStore((s) => s.games.find((g) => g.id === playing));
   if (live) {
-    if (playing !== live.id) setPlaying(live.id);
-    return <GameScreen key={live.id} live={live} />;
+    if (playing !== live.id) {
+      setPlaying(live.id);
+      setSpin(false);
+    }
+    return <GameScreen key={live.id} live={live} spin={spin} onSpin={setSpin} />;
   }
-  if (finished) return <GameOver game={finished} onClose={() => setPlaying(null)} />;
+  if (finished) return <GameOver game={finished} spin={spin} onClose={() => setPlaying(null)} />;
   return <Setup />;
 }
 

@@ -41,12 +41,20 @@ export function useGame(live: LiveGame, viewed: string) {
     setNow(Date.now());
   }, [moves]);
 
-  const end = useCallback((result: "win" | "loss" | "draw", reason: string) => {
-    const s = getState();
-    if (!s.live) return;
-    setState((st) => finishGame(st, s.live!, result, reason));
-    play(result);
-  }, []);
+  const end = useCallback(
+    (result: "win" | "loss" | "draw", reason: string, clocks?: LiveGame["clocks"]) => {
+      const { live: last } = getState();
+      if (!last) return;
+      setState((s) => finishGame(s, { ...last, clocks: clocks ?? last.clocks }, result, reason));
+      play(result);
+    },
+    [],
+  );
+  /** Both clocks as they stand, for a game that ends in the middle of someone's turn. */
+  const stopped = useCallback(
+    () => ({ w: Math.max(0, left("w")), b: Math.max(0, left("b")) }),
+    [left],
+  );
 
   const warned = useRef(false);
   useEffect(() => {
@@ -60,11 +68,11 @@ export function useGame(live: LiveGame, viewed: string) {
       }
       if (ms <= 0) {
         const v = flagVerdict(game, turn, color);
-        end(v.result, v.reason);
+        end(v.result, v.reason, stopped());
       }
     }, 100);
     return () => clearInterval(id);
-  }, [running, turn, color, left, game, end]);
+  }, [running, turn, color, left, stopped, game, end]);
 
   // ── Moves ──
   const push = useCallback(
@@ -187,7 +195,7 @@ export function useGame(live: LiveGame, viewed: string) {
   /** Before both sides have moved, leaving costs nothing. */
   const leave = () => {
     if (moves.length < 2) setState((s) => ({ ...s, live: null }));
-    else end("loss", "You resigned");
+    else end("loss", "You resigned", stopped());
   };
 
   return {

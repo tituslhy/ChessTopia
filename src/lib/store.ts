@@ -49,7 +49,7 @@ export interface GameRecord extends GameSetup {
   botRating: number;
   ratingAfter?: number;
   delta?: number;
-  /** Kept for practice games, so you can take back and play on after the end. */
+  /** What was left at the end. Older rated games don't have it. */
   clocks?: LiveGame["clocks"];
   review?: MoveNote[];
 }

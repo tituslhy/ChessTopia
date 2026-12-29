@@ -80,6 +80,7 @@ export function finishGame(
     result,
     reason,
     botRating: bot.rating,
+    clocks: live.clocks,
   };
   let next = s;
   if (live.rated) {
@@ -87,7 +88,7 @@ export function finishGame(
     next = rated.state;
     record.delta = rated.delta;
     record.ratingAfter = rated.after;
-  } else record.clocks = live.clocks;
+  }
   return { ...next, live: null, games: [record, ...next.games].slice(0, 400) };
 }
 
