@@ -1,10 +1,12 @@
-import { Chess } from "chess.js";
+import { is960, newGame } from "../lib/rules";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { boardTheme, type Style } from "../lib/themes";
 import { useStore } from "../lib/store";
 import { Piece, type PieceType } from "./Piece";
 
-export type Arrow = { from: string; to: string; kind: "hint" | "best" | "bad" | "mine" };
+export type Arrow = { from: string; to: string; kind: "hint" | "best" | "threat" | "mine" };
+export type Mark = "good" | "bad" | "best" | "inaccuracy" | "mistake" | "blunder";
+const STAMP: Partial<Record<Mark, string>> = { inaccuracy: "?!", mistake: "?", blunder: "??" };
 
 /** A right-click, or Ctrl+click, which is the same thing on a Mac. */
 export const isRightClick = (e: { button: number; ctrlKey: boolean }) =>
@@ -18,7 +20,7 @@ interface Props {
   onMove?: (uci: string) => void;
   lastMove?: [string, string] | null;
   arrows?: Arrow[];
-  marks?: Record<string, "good" | "bad">;
+  marks?: Record<string, Mark>;
   premoves?: boolean;
   label?: string;
 }
@@ -148,21 +150,33 @@ export function Board({
   const turn = fen.split(" ")[1] as "w" | "b";
   const myTurn = movable !== null && movable === turn;
 
-  const legal = useMemo(() => {
+  const { reach: legal, castles } = useMemo(() => {
     const map = new Map<string, string[]>();
+    const castles = new Map<string, string>();
     try {
-      for (const m of new Chess(fen).moves({ verbose: true })) {
+      for (const m of newGame(fen).moves({ verbose: true })) {
         map.set(m.from, [...new Set([...(map.get(m.from) ?? []), m.to])]);
       }
+      // Chess960 castling is the king taking its own rook, but dropping the king where it
+      // lands works too, unless that's already an ordinary step.
+      if (is960(fen))
+        for (const m of newGame(fen).moves({ verbose: true })) {
+          if (!m.isKingsideCastle() && !m.isQueensideCastle()) continue;
+          const lands = (m.isKingsideCastle() ? "g" : "c") + m.from[1];
+          const reach = map.get(m.from)!;
+          if (lands === m.from || reach.includes(lands)) continue;
+          reach.push(lands);
+          castles.set(m.from + lands, m.lan);
+        }
     } catch {
       // Not a playable position: show it, but offer no moves.
     }
-    return map;
+    return { reach: map, castles };
   }, [fen]);
   if (promoting && myTurn && !legal.get(promoting.from)?.includes(promoting.to)) setPromoting(null);
   const checked = useMemo(() => {
     try {
-      const c = new Chess(fen);
+      const c = newGame(fen);
       return c.isCheck() ? (c.findPiece({ type: "k", color: c.turn() })[0] as string) : null;
     } catch {
       return null;
@@ -182,9 +196,11 @@ export function Board({
     else commit(from, to, isPromotion(from, to) ? "q" : undefined);
     return true;
   };
+  const send = (from: string, to: string, piece?: PieceType) =>
+    onMove?.(castles.get(from + to) ?? from + to + (piece ?? ""));
   /** Play the move, or line it up if it isn't our turn yet. */
   const commit = (from: string, to: string, piece?: PieceType) => {
-    if (myTurn) onMove?.(from + to + (piece ?? ""));
+    if (myTurn) send(from, to, piece);
     else setPremove({ from, to, piece });
   };
 
@@ -193,7 +209,7 @@ export function Board({
     if (!premove || !myTurn) return;
     setPremove(null);
     const { from, to, piece } = premove;
-    if (legal.get(from)?.includes(to)) onMove?.(from + to + (piece ?? ""));
+    if (legal.get(from)?.includes(to)) send(from, to, piece);
     // Only a new position should trigger this.
   }, [fen, myTurn]);
 
@@ -386,7 +402,13 @@ export function Board({
           <i key={`b${sq}`} className={`sq stamp ${kind}`} style={at(sq)}>
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <circle cx="12" cy="12" r="11" />
-              <path d={kind === "bad" ? "M8 8l8 8M16 8l-8 8" : "M7 12.5l3.500 3.500L17 9"} />
+              {STAMP[kind] ? (
+                <text x="12" y="17">
+                  {STAMP[kind]}
+                </text>
+              ) : (
+                <path d={kind === "bad" ? "M8 8l8 8M16 8l-8 8" : "M7 12.5l3.500 3.500L17 9"} />
+              )}
             </svg>
           </i>
         ))}

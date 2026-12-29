@@ -1,9 +1,5 @@
-import { parseInfo, type EngineLine } from "./uci";
-
-export interface SearchResult {
-  best: string | null;
-  lines: EngineLine[];
-}
+import { is960 } from "./rules";
+import { parseInfo, type EngineLine, type SearchResult } from "./uci";
 
 /**
  * Stockfish in a Web Worker. Searches run strictly one after another, so an
@@ -59,6 +55,7 @@ export class Engine {
           });
         };
         this.worker.postMessage(`setoption name MultiPV value ${opts.multipv ?? 1}`);
+        this.worker.postMessage(`setoption name UCI_Chess960 value ${is960(fen)}`);
         this.worker.postMessage(`position fen ${fen}`);
         this.worker.postMessage(`go ${go}`);
       });

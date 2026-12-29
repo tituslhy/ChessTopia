@@ -4,23 +4,27 @@ A bot's rating decides how much you win or lose against it, so a made-up number 
 
 ## How a bot picks a move
 
-1. **Openings.** For up to eight moves each, it follows what people of its level played in 286,853 Lichess games, leaning towards moves that suit its style.
-2. **Thinking.** After that, Stockfish scores the possible moves. The bot then picks one at random, but not evenly. Moves that give a lot away are less likely, and the stronger the bot, the less likely they get.
-3. **Instincts.** Stockfish only knows what a move costs, not whether anyone would play it. So each move is also pulled up or down by the habits people share, such as taking back, castling, and not sending a developed piece home. The size of each pull was fitted to 9,036 positions from Lichess games.
-4. **Taste.** Attackers like checks, turtles like staying home, and so on.
+1. **What would a person do?** [Maia-3](https://github.com/CSSLab/maia3), a network trained on human games, looks at the last eight positions and says how likely a player of a given rating is to choose each move.
+2. **Taste.** Attackers lean towards checks and pushing forward, turtles towards staying home, traders towards swaps, and so on.
+3. **Care.** Bots from 1900 up also ask Stockfish what each likely move loses, and avoid the worst ones. The stronger the bot, the more it listens.
+4. **A roll of the dice.** It picks one of the likely moves, favouring the likeliest, so no two games are the same.
 
-The instincts were added because the first version played odd moves. On those same positions, this is how the new bots compare with the old ones and with people. Dex is shown against players rated about 1400.
+The Kraken skips all this. It is plain Stockfish.
 
-|                                                                                 | Old Dex | New Dex | People |
-| ------------------------------------------------------------------------------- | ------- | ------- | ------ |
-| Quietly sends a piece back to the first rank in the opening or early middlegame | 2.0%    | 0.7%    | 0.4%   |
-| Typical chance given to the move the person really played                       | 8.0%    | 11.0%   |        |
+An earlier version used Stockfish with random mistakes, and it played moves no person would. On real Lichess positions, this is how often the bots now agree with the person who was playing:
+
+| Bot    | Compared with players rated about | Bot's favourite is the move they played | Sends a piece home early | The players do |
+| ------ | --------------------------------- | --------------------------------------- | ------------------------ | -------------- |
+| Dex    | 1400                              | 48%                                     | 0.24%                    | 0.40%          |
+| Raja   | 1800                              | 52%                                     | 0.07%                    | 0.20%          |
+| Otto   | 1800                              | 54%                                     | 0.22%                    | 0.20%          |
+| Viktor | 2000                              | 57%                                     | 0.69%                    | 0.20%          |
 
 ## Method
 
 1. Bots played each other and eight strength-limited versions of Stockfish, set from 1320 to 2800 with its `UCI_Elo` option.
-2. A maximum-likelihood fit over all 937 games put every bot on Stockfish's scale.
-3. The result was rounded to the nearest 50. The Kraken is the exception, as explained below.
+2. A maximum-likelihood fit over all 747 games put every bot on Stockfish's scale.
+3. The result was rounded to the nearest 50.
 
 Run it again with `npx tsx scripts/calibrate.ts 10 games.jsonl`. Do that whenever you change how a bot plays.
 
@@ -28,43 +32,53 @@ Run it again with `npx tsx scripts/calibrate.ts 10 games.jsonl`. Do that wheneve
 
 The ± is a 95% range from the fit.
 
-| Bot             | Style       | Listed | Measured     | Games |
-| --------------- | ----------- | ------ | ------------ | ----- |
-| Pip             | Trickster   | 500    | 519 ± 118    | 70    |
-| Shelly          | Turtle      | 500    | 523 ± 108    | 73    |
-| Rocket          | Attacker    | 750    | 772 ± 90     | 92    |
-| Mabel           | Trader      | 950    | 966 ± 78     | 112   |
-| Bruno           | Turtle      | 1050   | 1047 ± 80    | 116   |
-| Ziggy           | Trickster   | 1100   | 1101 ± 75    | 125   |
-| Blaze           | Attacker    | 1250   | 1270 ± 65    | 131   |
-| Olive           | All-rounder | 1300   | 1315 ± 67    | 125   |
-| Mortimer        | Turtle      | 1400   | 1405 ± 77    | 86    |
-| Dex             | Attacker    | 1400   | 1414 ± 76    | 101   |
-| Saffron         | All-rounder | 1750   | 1731 ± 103   | 69    |
-| Viktor          | Trader      | 2000   | 1981 ± 80    | 91    |
-| Nix             | Trickster   | 2050   | 2035 ± 84    | 82    |
-| Nadia           | Attacker    | 2100   | 2108 ± 80    | 86    |
-| Professor Quill | All-rounder | 2500   | 2512 ± 103   | 75    |
-| Sir Aldous      | Turtle      | 2700   | 2701 ± 92    | 73    |
-| The Baroness    | Attacker    | 2850   | 2832 ± 91    | 88    |
-| The Kraken      | All-rounder | 3200   | not measured | 1     |
+| Bot             | Level         | Style       | Listed | Measured     | Games |
+| --------------- | ------------- | ----------- | ------ | ------------ | ----- |
+| Pip             | Just starting | Trickster   | 850    | 850 ± 163    | 30    |
+| Rocket          | Just starting | Attacker    | 1000   | 979 ± 125    | 43    |
+| Shelly          | Just starting | Turtle      | 1050   | 1051 ± 125   | 41    |
+| Mabel           | Just starting | Trader      | 1150   | 1147 ± 105   | 55    |
+| Ziggy           | Casual        | Trickster   | 1300   | 1308 ± 83    | 78    |
+| Bruno           | Casual        | Turtle      | 1350   | 1346 ± 90    | 62    |
+| Blaze           | Casual        | Attacker    | 1350   | 1353 ± 92    | 66    |
+| Olive           | Casual        | All-rounder | 1350   | 1374 ± 92    | 59    |
+| Gus             | Casual        | Trader      | 1400   | 1376 ± 86    | 67    |
+| Dex             | Improving     | Attacker    | 1500   | 1503 ± 118   | 38    |
+| Penny           | Improving     | Trader      | 1500   | 1512 ± 116   | 39    |
+| Mortimer        | Improving     | Turtle      | 1550   | 1548 ± 106   | 48    |
+| Juno            | Improving     | Trickster   | 1600   | 1588 ± 106   | 45    |
+| Saffron         | Club players  | All-rounder | 1700   | 1716 ± 84    | 69    |
+| Raja            | Club players  | Attacker    | 1700   | 1719 ± 95    | 52    |
+| Greta           | Club players  | Turtle      | 1750   | 1731 ± 88    | 65    |
+| Otto            | Club players  | Trader      | 1750   | 1743 ± 90    | 62    |
+| Fig             | Club players  | Trickster   | 1750   | 1763 ± 99    | 50    |
+| Nix             | Experts       | Trickster   | 1950   | 1935 ± 103   | 50    |
+| Nadia           | Experts       | Attacker    | 2000   | 1987 ± 99    | 56    |
+| Viktor          | Experts       | Trader      | 2000   | 2009 ± 96    | 58    |
+| Ingrid          | Experts       | Turtle      | 2000   | 2011 ± 101   | 53    |
+| Professor Quill | Masters       | All-rounder | 2350   | 2369 ± 135   | 43    |
+| Sir Aldous      | Masters       | Turtle      | 2650   | 2634 ± 118   | 47    |
+| The Baroness    | Masters       | Attacker    | 2750   | 2740 ± 121   | 52    |
+| The Kraken      | The deep end  | All-rounder | 3200   | not measured | 1     |
 
 ## What to trust
 
+- **Small gaps mean nothing.** Most ranges are about 100 points either way, so treat bots in the same group as equals.
 - **The Kraken's 3200 is an estimate.** It is slow to test, and at that level nearly every opponent is too weak to tell us anything.
 - **Below 1320 the scale is stretched.** Stockfish's own levels stop there, so the weaker bots are placed by how they score against each other and the bottom level.
+- **Chess960 wasn't measured.** Bots use the same rating there, but Maia learned from normal games, so they may be a little weaker.
 - **It is not chess.com's scale.** Every site has its own pool of players. Compare your ChessTopia rating with itself over time, not with your chess.com number.
 
 ## Do the styles show?
 
-Yes. These are averages over each side's first 30 moves in the same games.
+Yes. These come from the same games.
 
-| Style       | Castled | Checks | Quiet moves into your half | Even piece trades |
-| ----------- | ------- | ------ | -------------------------- | ----------------- |
-| Attacker    | 59%     | 3.5    | 18%                        | 0.86              |
-| Turtle      | 57%     | 0.9    | 6%                         | 0.69              |
-| Trader      | 56%     | 1.7    | 11%                        | 1.26              |
-| Trickster   | 35%     | 2.6    | 16%                        | 0.63              |
-| All-rounder | 64%     | 1.5    | 10%                        | 0.86              |
+| Style       | Castled | Checks per 30 moves | Quiet moves into the other half | Even piece trades per game |
+| ----------- | ------- | ------------------- | ------------------------------- | -------------------------- |
+| Attacker    | 67%     | 3.9                 | 20%                             | 1.10                       |
+| Turtle      | 81%     | 1.2                 | 7%                              | 1.12                       |
+| Trader      | 79%     | 2.0                 | 13%                             | 1.70                       |
+| Trickster   | 58%     | 2.9                 | 18%                             | 1.03                       |
+| All-rounder | 88%     | 1.9                 | 13%                             | 1.16                       |
 
-Checks are per 30 moves. Even trades count only captures of the same kind of piece, such as rook for rook.
+Even trades count only captures of the same kind of piece, such as rook for rook.

@@ -1,4 +1,4 @@
-import { Chess } from "chess.js";
+import { newGame } from "./rules";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CHANCE, lineFor, momentOf, type Moment } from "./banter";
 import { botById } from "./bots";
@@ -67,7 +67,7 @@ export function useChat(live: LiveGame): Message[] {
       lastSpoke.current = Math.min(lastSpoke.current, moves.length);
       moment = "takeback";
     } else {
-      const g = new Chess(startFen);
+      const g = newGame(startFen);
       moves.slice(0, -1).forEach((m) => g.move(m));
       const byBot = g.turn() !== color;
       const made = g.move(moves[moves.length - 1]);

@@ -1,17 +1,22 @@
 import { useSyncExternalStore } from "react";
 import { newRating, type Rating } from "./rating";
-import { dayKey, POOLS, type Pool, type TimeControl } from "./time";
+import { dayKey, poolFor, POOL_NAMES, POOLS, type Pool, type TimeControl } from "./time";
 import { DEFAULT_STYLE, type Style } from "./themes";
 import type { Score } from "./uci";
 
-export type RatingKey = Pool | "puzzle";
+export type RatingKey = Pool | "chess960" | "puzzle";
 export type Side = "w" | "b";
 
 export interface Assists {
   takebacks: boolean;
   hints: boolean;
   evalBar: boolean;
+  threats: boolean;
+  suggest: boolean;
+  /** Marks on your moves, and a word when you slip. */
   coach: boolean;
+  /** The engine's favourite lines, written out. */
+  engine: boolean;
 }
 
 export interface GameSetup {
@@ -19,6 +24,7 @@ export interface GameSetup {
   color: Side;
   tc: TimeControl;
   rated: boolean;
+  /** Chess960: a shuffled back rank. */
   shuffle: boolean;
   assists: Assists;
 }
@@ -41,6 +47,8 @@ export interface GameRecord extends GameSetup {
   botRating: number;
   ratingAfter?: number;
   delta?: number;
+  /** Kept for practice games, so you can take back and play on after the end. */
+  clocks?: LiveGame["clocks"];
   review?: MoveNote[];
 }
 
@@ -73,6 +81,7 @@ export interface Settings {
   animate: boolean;
   autoQueen: boolean;
   autoNext: boolean;
+  engineLines: boolean;
   dailyGoal: number;
 }
 
@@ -100,8 +109,31 @@ export interface State {
 
 const KEY = "chesstopia.v1";
 
-export const PRACTICE: Assists = { takebacks: true, hints: true, evalBar: true, coach: true };
-export const NO_HELP: Assists = { takebacks: false, hints: false, evalBar: false, coach: false };
+export const NO_HELP: Assists = {
+  takebacks: false,
+  hints: false,
+  evalBar: false,
+  threats: false,
+  suggest: false,
+  coach: false,
+  engine: false,
+};
+export const PRACTICE: Assists = {
+  ...NO_HELP,
+  takebacks: true,
+  hints: true,
+  evalBar: true,
+  coach: true,
+};
+
+/** Which rating a game counts towards. */
+export const ratingKey = (g: Pick<GameSetup, "tc" | "shuffle">): Exclude<RatingKey, "puzzle"> =>
+  g.shuffle ? "chess960" : poolFor(g.tc);
+export const RATING_NAMES: Record<RatingKey, string> = {
+  ...POOL_NAMES,
+  chess960: "Chess960",
+  puzzle: "Puzzles",
+};
 
 export function initialState(start = 1000, rd = 350): State {
   const entry = () => ({ ...newRating(start, rd), at: Date.now(), games: 0 });
@@ -109,10 +141,12 @@ export function initialState(start = 1000, rd = 350): State {
     v: 1,
     welcomed: false,
     ratings: {
+      hyperbullet: entry(),
       bullet: entry(),
       blitz: entry(),
       rapid: entry(),
       classical: entry(),
+      chess960: entry(),
       puzzle: entry(),
     },
     history: [],
@@ -145,6 +179,7 @@ export function initialState(start = 1000, rd = 350): State {
       animate: true,
       autoQueen: false,
       autoNext: false,
+      engineLines: true,
       dailyGoal: 10,
     },
   };
@@ -156,7 +191,11 @@ export function readSave(text: string | null): State | null {
   try {
     const raw = JSON.parse(text) as Partial<State>;
     if (raw?.v !== 1 || typeof raw.ratings !== "object" || !Array.isArray(raw.games)) return null;
-    const base = initialState();
+    // A rating this save has never heard of starts from the closest one it has.
+    const near = raw.ratings?.rapid?.r ?? 1000;
+    const base = initialState(Math.round(near), 250);
+    const assists = (a?: Partial<Assists>) => ({ ...NO_HELP, ...a });
+    const setup = { ...base.lastSetup, ...raw.lastSetup };
     return {
       ...base,
       ...raw,
@@ -164,7 +203,8 @@ export function readSave(text: string | null): State | null {
       puzzles: { ...base.puzzles, ...raw.puzzles },
       settings: { ...base.settings, ...raw.settings },
       style: { ...base.style, ...raw.style },
-      lastSetup: { ...base.lastSetup, ...raw.lastSetup },
+      lastSetup: { ...setup, assists: assists(setup.assists) },
+      live: raw.live ? { ...raw.live, assists: assists(raw.live.assists) } : null,
     };
   } catch {
     return null;

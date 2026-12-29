@@ -1,6 +1,8 @@
+import { newGame, squaresOf } from "../lib/rules";
 import { useEffect, useMemo, useState } from "react";
+import { EngineLines, EvalBar } from "../components/Analysis";
 import { Board, type Arrow } from "../components/Board";
-import { Icon } from "../components/ui";
+import { Icon, Toggle } from "../components/ui";
 import { botById } from "../lib/bots";
 import { isAbort } from "../lib/engine";
 import { engineFor, resetEngine } from "../lib/engines";
@@ -18,8 +20,8 @@ import {
 import { go } from "../lib/router";
 import { setState, useStore, type GameRecord } from "../lib/store";
 import { winChance } from "../lib/uci";
-import { Chess } from "chess.js";
 import { useArrowKeys } from "../lib/useLookBack";
+import { useInsights } from "../lib/useInsights";
 import { MoveList, sanList } from "./Game";
 
 const SAY: Record<Grade, string> = {
@@ -85,10 +87,14 @@ function ReviewGame({ game }: { game: GameRecord }) {
   const allSaved =
     saved || (cards.length > 0 && cards.every((c) => have.some((h) => h.id === c.id)));
   const note = notes?.[ply - 1];
+  const linesOn = useStore((s) => s.settings.engineLines);
+  const ended = ply === game.moves.length && newGame(fens[ply]).isGameOver();
+  // The review itself comes first; the lines wait until the engine is free.
+  const insight = useInsights([fens[ply]], notes && !ended ? (linesOn ? 3 : 1) : 0)[fens[ply]];
   const grade = grades?.[ply - 1];
   const last = game.moves[ply - 1];
   const better =
-    note && grade !== "best" && note.best ? new Chess(fens[ply - 1]).move(note.best).san : null;
+    note && grade !== "best" && note.best ? newGame(fens[ply - 1]).move(note.best).san : null;
   const arrows: Arrow[] =
     note && better && grade !== "good"
       ? [{ from: note.best.slice(0, 2), to: note.best.slice(2, 4), kind: "best" }]
@@ -100,18 +106,21 @@ function ReviewGame({ game }: { game: GameRecord }) {
   return (
     <div className="split">
       <div className="stage">
-        <Board
-          fen={fens[ply]}
-          flipped={game.color === "b"}
-          movable={null}
-          lastMove={last ? [last.slice(0, 2), last.slice(2, 4)] : null}
-          arrows={arrows}
-          marks={
-            last && (grade === "blunder" || grade === "mistake")
-              ? { [last.slice(2, 4)]: "bad" }
-              : {}
-          }
-        />
+        <div className="board-row">
+          <EvalBar score={note?.score ?? insight?.score} flipped={game.color === "b"} />
+          <Board
+            fen={fens[ply]}
+            flipped={game.color === "b"}
+            movable={null}
+            lastMove={last ? squaresOf(last, sans[ply - 1]) : null}
+            arrows={arrows}
+            marks={
+              last && grade && grade !== "good"
+                ? { [squaresOf(last, sans[ply - 1])[1]]: grade }
+                : {}
+            }
+          />
+        </div>
         <div className="stepper">
           <button aria-label="Start" onClick={() => setPly(0)}>
             <Icon name="first" />
@@ -201,11 +210,20 @@ function ReviewGame({ game }: { game: GameRecord }) {
               )}
             </div>
           )}
+          {notes && linesOn && !ended && <EngineLines fen={fens[ply]} insight={insight} />}
           <MoveList
             sans={sans}
             at={ply}
             onPick={setPly}
             marks={grades?.map((g) => ({ text: GRADE_MARK[g], grade: g }))}
+          />
+          <Toggle
+            label="Engine lines"
+            hint="Stockfish's top three from any position"
+            on={linesOn}
+            onChange={(engineLines) =>
+              setState((s) => ({ ...s, settings: { ...s.settings, engineLines } }))
+            }
           />
           <button className="quiet" onClick={() => go("play")}>
             Play again

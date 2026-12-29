@@ -1,6 +1,6 @@
+import { newGame } from "../src/lib/rules";
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { Chess } from "chess.js";
 import { BAND, THEME_LABELS, type PuzzleIndex, type Row } from "../src/lib/puzzles";
 
 export interface RawPuzzle {
@@ -17,7 +17,7 @@ const DIR = fileURLToPath(new URL("../public/puzzles/", import.meta.url));
 export function isSound(p: RawPuzzle): boolean {
   if (p.moves.length < 2 || p.moves.length % 2) return false;
   try {
-    const c = new Chess(p.fen);
+    const c = newGame(p.fen);
     p.moves.forEach((m) => c.move(m));
     return !p.themes.some((t) => /^mateIn\d/.test(t)) || c.isCheckmate();
   } catch {

@@ -44,3 +44,8 @@ export function winChance(score: Score): number {
 export function flip(score: Score): Score {
   return { type: score.type, value: score.value === 0 ? 0 : -score.value };
 }
+
+export interface SearchResult {
+  best: string | null;
+  lines: EngineLine[];
+}

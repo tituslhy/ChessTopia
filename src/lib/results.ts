@@ -2,8 +2,15 @@ import { paceFactor, targetMs } from "./pace";
 import { Chess } from "chess.js";
 import { botById } from "./bots";
 import { afterBreak, updateRating } from "./rating";
-import { dayKey, poolFor } from "./time";
-import type { GameRecord, LiveGame, RatingKey, RetryCard, State } from "./store";
+import { dayKey } from "./time";
+import {
+  ratingKey,
+  type GameRecord,
+  type LiveGame,
+  type RatingKey,
+  type RetryCard,
+  type State,
+} from "./store";
 
 /** Bots don't have good and bad days, so their ratings carry little uncertainty. */
 export const BOT_RD = 50;
@@ -67,12 +74,30 @@ export function finishGame(
   };
   let next = s;
   if (live.rated) {
-    const rated = rate(s, poolFor(live.tc), { r: bot.rating, rd: BOT_RD }, SCORE[result], now);
+    const rated = rate(s, ratingKey(live), { r: bot.rating, rd: BOT_RD }, SCORE[result], now);
     next = rated.state;
     record.delta = rated.delta;
     record.ratingAfter = rated.after;
-  }
+  } else record.clocks = live.clocks;
   return { ...next, live: null, games: [record, ...next.games].slice(0, 400) };
+}
+
+/** A practice game with take backs can go on after it ends, unless the clock ended it. */
+export const canResume = (g: GameRecord) =>
+  !g.rated && g.assists.takebacks && g.clocks !== undefined && !g.reason.startsWith("Time");
+
+/** Un-end a practice game: your last move comes back, and the bot's answer with it. */
+export function resumeGame(s: State, g: GameRecord): State {
+  const myTurn = (g.moves.length % 2 === 0) === (g.color === "w");
+  const drop = g.reason === "You resigned" ? 0 : myTurn ? 2 : 1;
+  const { id, botId, color, tc, rated, shuffle, assists, startFen } = g;
+  const moves = drop ? g.moves.slice(0, -drop) : g.moves;
+  const live: LiveGame = {
+    ...{ id, botId, color, tc, rated, shuffle, assists, startFen, moves },
+    at: Date.now(),
+    clocks: g.clocks!,
+  };
+  return { ...s, live, games: s.games.filter((x) => x.id !== id) };
 }
 
 export interface PuzzleLike {

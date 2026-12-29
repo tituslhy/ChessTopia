@@ -1,26 +1,22 @@
-import { Chess } from "chess.js";
+import { newGame } from "./rules";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { botById } from "./bots";
 import { isAbort } from "./engine";
-import { botMove, engineFor, resetEngine } from "./engines";
+import { botMove, resetEngine } from "./engines";
+import { gradeOf, positions, type Grade } from "./review";
 import { finishGame, flagVerdict, verdict } from "./results";
 import { play, playMove } from "./sound";
-import { getState, setState, type LiveGame } from "./store";
-import { botThinkMs } from "./time";
+import { getState, NO_HELP, setState, type LiveGame } from "./store";
+import { botThinkMs, lowMs } from "./time";
 import { flip, winChance, type Score } from "./uci";
-
-export interface Insight {
-  /** White's point of view. */
-  score: Score;
-  best: string;
-}
+import { useInsights, useThreat } from "./useInsights";
 
 /** Everything that happens while a game against a bot is running. */
-export function useGame(live: LiveGame) {
+export function useGame(live: LiveGame, viewed: string) {
   const { moves, startFen, color } = live;
   const bot = botById(live.botId);
   const game = useMemo(() => {
-    const g = new Chess(startFen);
+    const g = newGame(startFen);
     moves.forEach((m) => g.move(m));
     return g;
   }, [moves, startFen]);
@@ -58,7 +54,7 @@ export function useGame(live: LiveGame) {
     const id = setInterval(() => {
       setNow(Date.now());
       const ms = left(turn);
-      if (turn === color && ms < 10_000 && !warned.current) {
+      if (turn === color && ms < lowMs(live.tc) / 2 && !warned.current) {
         warned.current = true;
         play("low");
       }
@@ -76,7 +72,7 @@ export function useGame(live: LiveGame) {
       const s = getState();
       // The board may have moved on (take back, resign) while this was on its way.
       if (!s.live || s.live.id !== live.id || s.live.moves !== moves) return;
-      const g = new Chess(fen);
+      const g = newGame(fen);
       let san: string;
       try {
         san = g.move(uci).san;
@@ -90,7 +86,7 @@ export function useGame(live: LiveGame) {
         : live.clocks;
       const next: LiveGame = { ...s.live, moves: [...moves, uci], clocks };
       setState((st) => ({ ...st, live: next }));
-      const full = new Chess(startFen);
+      const full = newGame(startFen);
       next.moves.forEach((m) => full.move(m));
       const done = verdict(full, color);
       if (done) end(done.result, done.reason);
@@ -109,7 +105,8 @@ export function useGame(live: LiveGame) {
     const started = Date.now();
     let timer = 0;
     const think = botThinkMs(live.tc, live.clocks[turn], moves.length, Math.random());
-    botMove(bot, startFen, moves, abort.signal)
+    const budget = live.tc ? live.clocks[turn] / 30 + live.tc.inc * 600 : 5000;
+    botMove(bot, startFen, moves, abort.signal, Math.max(100, Math.min(5000, budget)))
       .then((move) => {
         if (!move || abort.signal.aborted) return;
         setEngineError(false);
@@ -130,59 +127,46 @@ export function useGame(live: LiveGame) {
     // Clocks only change together with the moves.
   }, [moves, retry]);
 
-  // ── Practice help: one evaluation per position feeds the bar, the hint and the coach ──
-  const helping = !live.rated && (live.assists.evalBar || live.assists.hints || live.assists.coach);
-  const [insights, setInsights] = useState<Record<string, Insight>>({});
-  const analysed = useRef(new Set<string>());
-  const leaving = useRef<AbortController | null>(null);
-  useEffect(() => {
-    const abort = new AbortController();
-    leaving.current = abort;
-    return () => {
-      abort.abort();
-      analysed.current.clear();
-    };
-  }, []);
-  useEffect(() => {
-    if (!helping || over || analysed.current.has(fen)) return;
-    analysed.current.add(fen);
-    const white = (s: Score) => (turn === "w" ? s : flip(s));
-    // Left to finish even if the bot answers first: the coach needs both sides of your move.
-    engineFor("analysis")
-      .search(fen, "nodes 100000", { signal: leaving.current?.signal })
-      .then(({ best, lines }) => {
-        if (!best || !lines[0]) return;
-        setInsights((m) => ({ ...m, [fen]: { score: white(lines[0].score), best } }));
-      })
-      .catch((e) => {
-        analysed.current.delete(fen);
-        if (!isAbort(e)) resetEngine("analysis");
-      });
-  }, [fen, helping, over, turn]);
+  // ── Practice help: one look per position feeds the bar, the arrows, the marks and the lines ──
+  const help = live.rated ? NO_HELP : live.assists;
+  const helping =
+    help.evalBar || help.hints || help.coach || help.suggest || help.threats || help.engine;
+  const insights = useInsights(
+    [...(over ? [] : [fen]), ...(viewed === fen ? [] : [viewed])],
+    helping ? (help.engine ? 3 : 1) : 0,
+    true,
+  );
+  const canThreaten = help.threats && !over && turn === color && !game.isCheck();
+  const threat = useThreat(canThreaten ? fen : null, insights[fen]?.score);
+
+  /** How good each of your moves was, as far as it's been worked out. */
+  const grades = useMemo((): (Grade | undefined)[] => {
+    if (!help.coach) return [];
+    const fens = positions({ startFen, moves });
+    const me = (s: Score) => winChance(color === "w" ? s : flip(s));
+    return moves.map((move, i) => {
+      if ((i % 2 === 0) !== (color === "w")) return;
+      const before = insights[fens[i]];
+      const after = insights[fens[i + 1]];
+      if (!before || (!after && move !== before.best)) return;
+      const drop = after ? Math.max(0, me(before.score) - me(after.score)) : 0;
+      return gradeOf({ drop, best: before.best }, move);
+    });
+  }, [insights, moves, startFen, color, help.coach]);
 
   /** The player's latest move, if it threw something away. */
   const slip = useMemo(() => {
-    if (live.rated || !live.assists.coach || !moves.length) return null;
-    const mine = turn === color ? moves.length - 2 : moves.length - 1;
-    if (mine < 0) return null;
-    const g = new Chess(startFen);
-    moves.slice(0, mine).forEach((m) => g.move(m));
-    const before = insights[g.fen()];
-    g.move(moves[mine]);
-    const after = insights[g.fen()];
-    if (!before || !after || before.best === moves[mine]) return null;
-    const me = (s: Score) => winChance(color === "w" ? s : flip(s));
-    const drop = me(before.score) - me(after.score);
-    if (drop < 0.1) return null;
-    const h = new Chess(startFen);
-    moves.slice(0, mine).forEach((m) => h.move(m));
+    const ply = turn === color ? moves.length - 2 : moves.length - 1;
+    const grade = grades[ply];
+    if (grade !== "mistake" && grade !== "blunder") return null;
+    const before = positions({ startFen, moves: moves.slice(0, ply) }).at(-1)!;
     return {
-      blunder: drop >= 0.15,
-      played: new Chess(h.fen()).move(moves[mine]).san,
-      better: h.move(before.best).san,
-      ply: mine,
+      ply,
+      blunder: grade === "blunder",
+      played: newGame(before).move(moves[ply]).san,
+      better: newGame(before).move(insights[before]!.best).san,
     };
-  }, [insights, moves, startFen, color, turn, live.rated, live.assists.coach]);
+  }, [grades, insights, moves, startFen, color, turn]);
 
   const canTakeBack =
     !live.rated && live.assists.takebacks && moves.length >= (color === "w" ? 1 : 2);
@@ -211,7 +195,9 @@ export function useGame(live: LiveGame) {
     now,
     running,
     push,
-    insight: insights[fen] as Insight | undefined,
+    insights,
+    threat,
+    grades,
     slip,
     canTakeBack,
     takeBack,

@@ -460,6 +460,13 @@ progress::-moz-progress-bar {
 .sq.mark-bad {
   background: rgb(222 46 46 / 0.62);
 }
+.sq.mark-blunder,
+.sq.mark-mistake {
+  background: rgb(222 46 46 / 0.5);
+}
+.sq.mark-inaccuracy {
+  background: rgb(232 160 30 / 0.5);
+}
 .sq.mark-good {
   background: rgb(50 185 100 / 0.66);
 }
@@ -478,6 +485,15 @@ progress::-moz-progress-bar {
 .stamp circle {
   fill: #d92d20;
 }
+.stamp text {
+  fill: #fff;
+  font: 800 13px var(--body);
+  text-anchor: middle;
+}
+.stamp.inaccuracy circle {
+  fill: #b26a00;
+}
+.stamp.best circle,
 .stamp.good circle {
   fill: #2e8b45;
 }
@@ -600,7 +616,7 @@ progress::-moz-progress-bar {
   stroke: #1fa75a;
   fill: #1fa75a;
 }
-.arrow.bad {
+.arrow.threat {
   stroke: #d53434;
   fill: #d53434;
 }
@@ -743,12 +759,54 @@ progress::-moz-progress-bar {
 }
 .bots {
   display: flex;
-  gap: 8px;
+  gap: 20px;
   overflow-x: auto;
   scroll-snap-type: x proximity;
   padding: 4px;
   margin: -4px;
   scrollbar-width: none;
+}
+.tier {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+.tier h2 {
+  position: sticky;
+  left: 4px;
+  justify-self: start;
+  font-size: 1rem;
+  color: var(--soft);
+}
+.tier > div {
+  display: flex;
+  gap: 8px;
+}
+.peers {
+  display: grid;
+  gap: 8px;
+  font-size: 0.875rem;
+  color: var(--soft);
+}
+.peers div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+}
+.peers button {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  min-width: 60px;
+  padding: 4px;
+  border-radius: 14px;
+  font-size: 0.75rem;
+  color: var(--soft);
+}
+.peers button[aria-pressed="true"] {
+  color: var(--ink);
+  background: var(--raised);
+  box-shadow: 0 0 0 2px var(--accent);
 }
 .bot {
   flex: 0 0 104px;
@@ -772,6 +830,10 @@ progress::-moz-progress-bar {
   font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
   color: var(--soft);
+}
+.bot span small {
+  display: block;
+  font-size: 0.75rem;
 }
 .bot span em {
   display: block;
@@ -807,7 +869,7 @@ progress::-moz-progress-bar {
   align-items: center;
 }
 .clocks span {
-  flex: 0 0 74px;
+  flex: 0 0 86px;
   color: var(--soft);
   font-size: 0.925rem;
 }
@@ -908,10 +970,16 @@ progress::-moz-progress-bar {
   overflow: hidden;
   background: #23262d;
 }
+.board-row {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
 .evalbar i {
   position: absolute;
   inset: 0;
   background: #f3f1ea;
+  transform: scaleX(var(--white));
   transform-origin: left;
   transition: transform 0.4s;
 }
@@ -968,6 +1036,48 @@ progress::-moz-progress-bar {
 }
 .moves .inaccuracy:not([aria-current]) {
   color: var(--accent);
+}
+.lines {
+  display: grid;
+  gap: 4px;
+  font-size: 0.9rem;
+}
+.lines li {
+  display: grid;
+  grid-template-columns: 3.4em minmax(0, 1fr);
+  gap: 8px;
+}
+.lines li > span:only-child {
+  grid-column: 1 / -1;
+}
+.lines b {
+  font-variant-numeric: tabular-nums;
+}
+.lines span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--soft);
+}
+.options summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-weight: 600;
+  cursor: pointer;
+}
+.options summary::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  margin: -4px 6px 0 auto;
+  border: solid var(--soft);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.options[open] summary::after {
+  margin-top: 4px;
+  transform: rotate(225deg);
 }
 .controls {
   display: flex;
@@ -1557,6 +1667,29 @@ tr.none {
     grid-template-columns: minmax(0, min(62vw, calc(100dvh - 68px))) minmax(320px, 1fr);
     gap: 28px;
   }
+  .board-row:has(.evalbar) {
+    grid-template-columns: 26px minmax(0, 1fr);
+  }
+  .evalbar {
+    height: auto;
+  }
+  .evalbar i {
+    transform: scaleY(var(--white));
+    transform-origin: bottom;
+  }
+  .evalbar.flipped i {
+    transform-origin: top;
+  }
+  /* The number sits at the end of whoever is ahead. */
+  .evalbar span {
+    inset: 4px 0 auto;
+    font-size: 0.7rem;
+    line-height: 1.4;
+  }
+  .evalbar.white-up:not(.flipped) span,
+  .evalbar.flipped:not(.white-up) span {
+    inset: auto 0 4px;
+  }
   .split.game {
     grid-template-columns: minmax(0, min(60vw, calc(100dvh - 190px))) minmax(320px, 1fr);
   }
@@ -1582,8 +1715,11 @@ tr.none {
   }
   .bots {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
     overflow: visible;
+  }
+  .tier > div {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
   }
   .config {
     position: sticky;
@@ -1602,7 +1738,7 @@ tr.none {
     max-height: 260px;
   }
   .ratings {
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(7, 1fr);
   }
   .ratings button:first-child {
     grid-column: auto;

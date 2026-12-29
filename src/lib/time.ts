@@ -1,17 +1,21 @@
-export type Pool = "bullet" | "blitz" | "rapid" | "classical";
-export const POOLS: Pool[] = ["bullet", "blitz", "rapid", "classical"];
+export type Pool = "hyperbullet" | "bullet" | "blitz" | "rapid" | "classical";
+export const POOLS: Pool[] = ["hyperbullet", "bullet", "blitz", "rapid", "classical"];
 export const POOL_NAMES: Record<Pool, string> = {
+  hyperbullet: "Hyperbullet",
   bullet: "Bullet",
   blitz: "Blitz",
   rapid: "Rapid",
   classical: "Classical",
 };
 
-/** Minutes and seconds of increment. `null` means no clock. */
+/** Minutes and seconds of increment. `null` means no timer. */
 export type TimeControl = { min: number; inc: number } | null;
 
 export const PRESETS: { min: number; inc: number }[] = [
+  { min: 0.25, inc: 0 },
+  { min: 0.5, inc: 0 },
   { min: 1, inc: 0 },
+  { min: 1, inc: 1 },
   { min: 2, inc: 1 },
   { min: 3, inc: 0 },
   { min: 3, inc: 2 },
@@ -24,17 +28,22 @@ export const PRESETS: { min: number; inc: number }[] = [
   { min: 30, inc: 20 },
 ];
 
-/** Same buckets Lichess uses: the time you'd have for a 40-move game. */
+/** The time you'd have for a 40-move game, in the same buckets Lichess uses. */
 export function poolFor(tc: TimeControl): Pool {
   if (!tc) return "classical";
   const seconds = tc.min * 60 + tc.inc * 40;
+  if (seconds < 60) return "hyperbullet";
   if (seconds < 180) return "bullet";
   if (seconds < 480) return "blitz";
   if (seconds < 1500) return "rapid";
   return "classical";
 }
 
-export const tcLabel = (tc: TimeControl) => (tc ? `${tc.min}+${tc.inc}` : "No clock");
+export const tcLabel = (tc: TimeControl) => {
+  if (!tc) return "No timer";
+  if (tc.min < 1 && !tc.inc) return `${tc.min * 60} sec`;
+  return `${tc.min}+${tc.inc}`;
+};
 
 export function clockText(ms: number): string {
   const left = Math.max(0, ms);
@@ -51,6 +60,9 @@ export function watchText(ms: number): string {
   const s = Math.floor(ms / 1000);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
+
+/** When the clock turns red: 20 seconds, or a third of a very short game. */
+export const lowMs = (tc: TimeControl) => Math.min(20_000, (tc?.min ?? 60) * 20_000);
 
 /** How long a bot pretends to think, so it feels like an opponent and not a vending machine. */
 export function botThinkMs(tc: TimeControl, leftMs: number, ply: number, roll: number): number {

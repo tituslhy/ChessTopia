@@ -1,20 +1,30 @@
+import { newGame, squaresOf } from "../lib/rules";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Board, isRightClick, type Arrow } from "../components/Board";
+import { EngineLines, EvalBar } from "../components/Analysis";
+import { Board, isRightClick, type Arrow, type Mark } from "../components/Board";
 import { BotFace } from "../components/BotFace";
 import { Piece, type PieceType } from "../components/Piece";
 import { Delta, Icon } from "../components/ui";
 import { botById } from "../lib/bots";
-import { positions, scoreText } from "../lib/review";
+import { ChatToggle, Helpers } from "../components/Helpers";
+import { canResume, resumeGame } from "../lib/results";
+import { GRADE_MARK, positions } from "../lib/review";
 import { go } from "../lib/router";
-import { useStore, type GameRecord, type LiveGame } from "../lib/store";
-import { clockText, poolFor, POOL_NAMES, tcLabel } from "../lib/time";
-import { toCp, type Score } from "../lib/uci";
+import {
+  RATING_NAMES,
+  ratingKey,
+  setState,
+  useStore,
+  type Assists,
+  type GameRecord,
+  type LiveGame,
+} from "../lib/store";
+import { clockText, lowMs, tcLabel } from "../lib/time";
 import { lineFor } from "../lib/banter";
 import { useLookBack } from "../lib/useLookBack";
 import { useChat } from "../lib/useChat";
 import { useGame } from "../lib/useGame";
 import { startGame } from "./Play";
-import { Chess } from "chess.js";
 
 const VALUES: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9 };
 
@@ -26,7 +36,7 @@ function useCaptures(fen: string, startFen?: string) {
       for (const ch of f.split(" ")[0]) if (/[a-z]/i.test(ch)) m[ch] = (m[ch] ?? 0) + 1;
       return m;
     };
-    const start = count(startFen ?? new Chess().fen());
+    const start = count(startFen ?? newGame().fen());
     const now = count(fen);
     const lost = (upper: boolean) =>
       ["p", "n", "b", "r", "q"].flatMap((t) => {
@@ -91,25 +101,6 @@ function Seat({
   );
 }
 
-function EvalBar({ score, flipped }: { score?: Score; flipped: boolean }) {
-  const cp = score ? toCp(score, 1200) : 0;
-  const white = score?.type === "mate" ? (score.value > 0 ? 1 : 0) : 1 / (1 + Math.exp(-cp / 300));
-  return (
-    <div
-      className={`evalbar${flipped ? " flipped" : ""}`}
-      role="meter"
-      aria-label="Evaluation"
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={Math.round(white * 100)}
-      aria-valuetext={score ? `${scoreText(score)} for White` : "Thinking"}
-    >
-      <i style={{ transform: `scaleX(${white})` }} />
-      <span>{score ? scoreText(score) : "…"}</span>
-    </div>
-  );
-}
-
 export function MoveList({
   sans,
   marks,
@@ -117,7 +108,7 @@ export function MoveList({
   onPick,
 }: {
   sans: string[];
-  marks?: { text: string; grade: string }[];
+  marks?: ({ text: string; grade: string } | undefined)[];
   at: number;
   onPick?: (ply: number) => void;
 }) {
@@ -150,26 +141,25 @@ export function MoveList({
 }
 
 export function sanList(startFen: string | undefined, moves: string[]) {
-  const c = new Chess(startFen);
+  const c = newGame(startFen);
   return moves.map((m) => c.move(m).san);
 }
 
 export function GameScreen({ live }: { live: LiveGame }) {
   useEffect(() => void window.scrollTo(0, 0), []);
-  const g = useGame(live);
+  const { at: ply, goTo, browsing } = useLookBack(live.moves.length);
+  const fens = useMemo(() => positions(live), [live.startFen, live.moves]);
+  const g = useGame(live, fens[ply]);
   const messages = useChat(live);
   const chatOn = useStore((s) => s.settings.chat);
   const [spin, setSpin] = useState(false);
   const [hint, setHint] = useState<string | null>(null);
   const [sure, setSure] = useState(false);
-  const { at: ply, goTo, browsing } = useLookBack(live.moves.length);
   const [dismissed, setDismissed] = useState(-1);
   const flipped = (live.color === "b") !== spin;
   const sans = useMemo(() => sanList(live.startFen, live.moves), [live.startFen, live.moves]);
-  const fens = useMemo(() => positions(live), [live]);
   const taken = useCaptures(fens[ply], live.startFen);
-  const lastUci = live.moves[ply - 1];
-  const rating = useStore((s) => Math.round(s.ratings[poolFor(live.tc)].r));
+  const rating = useStore((s) => Math.round(s.ratings[ratingKey(live)].r));
   const assists = live.rated ? null : live.assists;
   const myTurn = g.turn === live.color;
 
@@ -183,8 +173,30 @@ export function GameScreen({ live }: { live: LiveGame }) {
     return () => clearTimeout(t);
   }, [sure]);
 
-  const arrows: Arrow[] =
-    hint && !browsing ? [{ from: hint.slice(0, 2), to: hint.slice(2, 4), kind: "hint" }] : [];
+  const insight = g.insights[fens[ply]];
+  const arrow = (uci: string, kind: Arrow["kind"]): Arrow => ({
+    from: uci.slice(0, 2),
+    to: uci.slice(2, 4),
+    kind,
+  });
+  const arrows: Arrow[] = [];
+  if (!browsing) {
+    const best = assists?.suggest && myTurn ? insight?.best : hint;
+    if (best) arrows.push(arrow(best, "hint"));
+    if (g.threat) arrows.push(arrow(g.threat, "threat"));
+  }
+  const reached = (n: number) => squaresOf(live.moves[n], sans[n]);
+  // Your latest move keeps its mark while the bot answers, unless the bot just took that piece.
+  const mine = (ply % 2 === 0) === (live.color === "w") ? ply - 2 : ply - 1;
+  const grade = g.grades[mine];
+  const marks: Record<string, Mark> =
+    grade && grade !== "good" && (mine === ply - 1 || reached(mine)[1] !== reached(ply - 1)[1])
+      ? { [reached(mine)[1]]: grade }
+      : {};
+  const setHelp = (key: keyof Assists, on: boolean) =>
+    setState((s) =>
+      s.live ? { ...s, live: { ...s.live, assists: { ...s.live.assists, [key]: on } } } : s,
+    );
   const clock = (side: "w" | "b") => (live.tc ? clockText(g.left(side)) : null);
   const seat = (side: "w" | "b") => {
     const isMe = side === live.color;
@@ -200,7 +212,7 @@ export function GameScreen({ live }: { live: LiveGame }) {
         clock={clock(side)}
         active={g.turn === side}
         says={isMe || !chatOn ? undefined : (messages.at(-1)?.text ?? null)}
-        low={live.tc !== null && g.left(side) < 20_000}
+        low={live.tc !== null && g.left(side) < lowMs(live.tc)}
       />
     );
   };
@@ -213,16 +225,19 @@ export function GameScreen({ live }: { live: LiveGame }) {
         onPointerDown={(e) => browsing && !isRightClick(e) && goTo(live.moves.length)}
       >
         {seat(flipped ? "w" : "b")}
-        {assists?.evalBar && <EvalBar score={g.insight?.score} flipped={flipped} />}
-        <Board
-          fen={fens[ply]}
-          flipped={flipped}
-          movable={browsing ? null : live.color}
-          onMove={g.push}
-          premoves={!browsing}
-          lastMove={lastUci ? [lastUci.slice(0, 2), lastUci.slice(2, 4)] : null}
-          arrows={arrows}
-        />
+        <div className="board-row">
+          {assists?.evalBar && <EvalBar score={insight?.score} flipped={flipped} />}
+          <Board
+            fen={fens[ply]}
+            flipped={flipped}
+            movable={browsing ? null : live.color}
+            onMove={g.push}
+            premoves={!browsing}
+            lastMove={ply ? reached(ply - 1) : null}
+            arrows={arrows}
+            marks={marks}
+          />
+        </div>
         {seat(flipped ? "b" : "w")}
       </div>
       <div className="side">
@@ -277,7 +292,16 @@ export function GameScreen({ live }: { live: LiveGame }) {
                   : "Your move"
                 : `${g.bot.name} is thinking`}
           </p>
-          <MoveList sans={sans} at={ply} onPick={goTo} />
+          {assists?.engine && <EngineLines fen={fens[ply]} insight={insight} />}
+          <MoveList
+            sans={sans}
+            at={ply}
+            onPick={goTo}
+            marks={sans.map((_, i) => {
+              const grade = g.grades[i];
+              return grade && { text: GRADE_MARK[grade], grade };
+            })}
+          />
           <div className="controls">
             <a className="quiet leave" href="#/today">
               <Icon name="today" /> Home
@@ -287,11 +311,11 @@ export function GameScreen({ live }: { live: LiveGame }) {
                 <Icon name="undo" /> Take back
               </button>
             )}
-            {assists?.hints && (
+            {assists?.hints && !assists.suggest && (
               <button
                 className="quiet"
-                disabled={!myTurn || !g.insight || browsing}
-                onClick={() => setHint(g.insight!.best)}
+                disabled={!myTurn || !insight || browsing}
+                onClick={() => setHint(insight!.best)}
               >
                 <Icon name="bulb" /> Hint
               </button>
@@ -309,9 +333,17 @@ export function GameScreen({ live }: { live: LiveGame }) {
           </div>
           <small className="fine">
             {tcLabel(live.tc)} ·{" "}
-            {live.rated ? `rated ${POOL_NAMES[poolFor(live.tc)].toLowerCase()}` : "practice"}
-            {live.shuffle && " · shuffled"}
+            {live.rated ? `rated ${RATING_NAMES[ratingKey(live)]}` : "practice"}
+            {live.shuffle && !live.rated && " · Chess960"}
+            {live.shuffle && ". To castle, move your king onto its rook."}
           </small>
+          <details className="options">
+            <summary>Options</summary>
+            <div className="toggles">
+              {assists && <Helpers value={assists} onChange={setHelp} />}
+              <ChatToggle />
+            </div>
+          </details>
         </section>
       </div>
     </div>
@@ -325,8 +357,8 @@ export function GameOver({ game, onClose }: { game: GameRecord; onClose: () => v
   useEffect(() => void window.scrollTo(0, 0), []);
   const bot = botById(game.botId);
   const fen = useMemo(() => positions(game).at(-1)!, [game]);
+  const sans = useMemo(() => sanList(game.startFen, game.moves), [game]);
   const last = game.moves.at(-1);
-  const pool = poolFor(game.tc);
   const chat = useStore((s) => s.settings.chat);
   const line = lineFor(bot, SAYS[game.result], new Set(), () => 0);
   return (
@@ -336,7 +368,7 @@ export function GameOver({ game, onClose }: { game: GameRecord; onClose: () => v
           fen={fen}
           flipped={game.color === "b"}
           movable={null}
-          lastMove={last ? [last.slice(0, 2), last.slice(2, 4)] : null}
+          lastMove={last ? squaresOf(last, sans.at(-1)!) : null}
         />
       </div>
       <div className="side">
@@ -348,13 +380,19 @@ export function GameOver({ game, onClose }: { game: GameRecord; onClose: () => v
           {game.delta !== undefined && (
             <p className="big-rating">
               {game.ratingAfter} <Delta n={game.delta} />
-              <small>{POOL_NAMES[pool]} rating</small>
+              <small>{RATING_NAMES[ratingKey(game)]} rating</small>
             </p>
           )}
           <button className="primary big" onClick={() => go(`review/${game.id}`)}>
             Find my mistakes
           </button>
           <div className="row">
+            {canResume(game) && (
+              <button className="quiet" onClick={() => setState((s) => resumeGame(s, game))}>
+                <Icon name="undo" />{" "}
+                {game.reason === "You resigned" ? "Play on after all" : "Take back and play on"}
+              </button>
+            )}
             <button
               className="quiet"
               onClick={() => startGame({ ...game }, game.color === "w" ? "b" : "w")}

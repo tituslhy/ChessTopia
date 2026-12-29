@@ -5,7 +5,7 @@
  * - Puzzles: saved copy straight away, refreshed in the background.
  */
 const CACHE = "chesstopia-2";
-const CORE = ["/", "/manifest.webmanifest", "/icon.svg", "/puzzles/index.json", "/book.json"];
+const CORE = ["/", "/manifest.webmanifest", "/icon.svg", "/puzzles/index.json"];
 const ENGINE = ["/engine/stockfish-19-lite-single.js", "/engine/stockfish-19-lite-single.wasm"];
 
 self.addEventListener("install", (e) => {

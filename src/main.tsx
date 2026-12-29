@@ -3,6 +3,7 @@ import "@fontsource-variable/instrument-sans/wght.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { saveForOffline } from "./lib/engines";
 import { getState } from "./lib/store";
 import { applyRoom } from "./lib/themes";
 import "./app.css";
@@ -15,6 +16,11 @@ createRoot(document.getElementById("root")!).render(
 );
 
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
-  window.addEventListener("load", () => void navigator.serviceWorker.register("/sw.js"));
+  const sw = navigator.serviceWorker;
+  window.addEventListener("load", () => void sw.register("/sw.js"));
+  // Only pages the service worker already looks after get their downloads saved.
+  const save = () => void saveForOffline().catch(() => {});
+  if (sw.controller) save();
+  else sw.addEventListener("controllerchange", save, { once: true });
   void navigator.storage?.persist?.();
 }

@@ -1,4 +1,4 @@
-import { Chess } from "chess.js";
+import { newGame } from "./rules";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PuzzleLike } from "./results";
 import { play, playMove } from "./sound";
@@ -23,7 +23,7 @@ export function usePuzzle(p: PuzzleLike, onVerdict: (solved: boolean, ms: number
   }, [onVerdict]);
 
   const fens = useMemo(() => {
-    const c = new Chess(p.fen);
+    const c = newGame(p.fen);
     return [c.fen(), ...p.moves.map((m) => (c.move(m), c.fen()))];
   }, [p]);
   const me = fens[1].split(" ")[1] as "w" | "b";
@@ -69,7 +69,7 @@ export function usePuzzle(p: PuzzleLike, onVerdict: (solved: boolean, ms: number
 
   const advance = useCallback(
     (to: number) => {
-      playMove(new Chess(fens[to - 1]).move(p.moves[to - 1]).san);
+      playMove(newGame(fens[to - 1]).move(p.moves[to - 1]).san);
       setPly(to);
     },
     [fens, p],
@@ -99,7 +99,7 @@ export function usePuzzle(p: PuzzleLike, onVerdict: (solved: boolean, ms: number
   const move = useCallback(
     (uci: string) => {
       if (phase !== "solve" || wrong) return;
-      const c = new Chess(fens[ply]);
+      const c = newGame(fens[ply]);
       const made = c.move(uci);
       const right = uci === p.moves[ply];
       // Any checkmate wins, even if it isn't the one in the book.

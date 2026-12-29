@@ -6,11 +6,11 @@ import { botById, TEMPERAMENTS, type Temperament } from "../lib/bots";
 import { THEME_LABELS } from "../lib/puzzles";
 import { SETTLED_RD } from "../lib/rating";
 import { go } from "../lib/router";
-import { strongestPool, useStore, type RatingKey } from "../lib/store";
-import { poolFor, POOL_NAMES, POOLS, tcLabel } from "../lib/time";
+import { RATING_NAMES, ratingKey, strongestPool, useStore, type RatingKey } from "../lib/store";
+import { POOLS, tcLabel } from "../lib/time";
 
-const KEYS: RatingKey[] = ["puzzle", ...POOLS];
-const nameOf = (k: RatingKey) => (k === "puzzle" ? "Puzzles" : POOL_NAMES[k]);
+const KEYS: RatingKey[] = ["puzzle", ...POOLS, "chess960"];
+const nameOf = (k: RatingKey) => RATING_NAMES[k];
 
 export function Progress() {
   const s = useStore((x) => x);
@@ -123,7 +123,7 @@ export function Progress() {
                       {botById(g.botId).name}
                     </strong>
                     <small>
-                      {tcLabel(g.tc)} {POOL_NAMES[poolFor(g.tc)].toLowerCase()} · {g.reason} ·{" "}
+                      {tcLabel(g.tc)} {RATING_NAMES[ratingKey(g)].toLowerCase()} · {g.reason} ·{" "}
                       {new Date(g.at).toLocaleDateString(undefined, {
                         day: "numeric",
                         month: "short",

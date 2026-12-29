@@ -1,4 +1,4 @@
-import { Chess } from "chess.js";
+import { newGame } from "./rules";
 import { flip, winChance, type Score } from "./uci";
 import type { Engine } from "./engine";
 import type { GameRecord, MoveNote, RetryCard } from "./store";
@@ -6,7 +6,7 @@ import type { GameRecord, MoveNote, RetryCard } from "./store";
 export type Grade = "best" | "good" | "inaccuracy" | "mistake" | "blunder";
 
 /** Lichess's thresholds, on how much winning chance a move gave away. */
-export function gradeOf(note: MoveNote, played: string): Grade {
+export function gradeOf(note: Pick<MoveNote, "drop" | "best">, played: string): Grade {
   if (played === note.best || note.drop < 0.005) return "best";
   if (note.drop >= 0.15) return "blunder";
   if (note.drop >= 0.1) return "mistake";
@@ -33,12 +33,12 @@ export function accuracy(notes: MoveNote[], side: 0 | 1): number | null {
 }
 
 export function positions(game: Pick<GameRecord, "startFen" | "moves">): string[] {
-  const c = new Chess(game.startFen);
+  const c = newGame(game.startFen);
   return [c.fen(), ...game.moves.map((m) => (c.move(m), c.fen()))];
 }
 
 function terminalScore(fen: string): Score | null {
-  const c = new Chess(fen);
+  const c = newGame(fen);
   if (c.isCheckmate()) return { type: "mate", value: -0.5 };
   if (c.isStalemate() || c.isInsufficientMaterial()) return { type: "cp", value: 0 };
   return null;
@@ -97,5 +97,6 @@ export function mistakesToCards(game: GameRecord, notes: MoveNote[], rating: num
 export const scoreText = (s: Score) => {
   if (s.type === "mate")
     return s.value === 0 ? "#" : `${s.value > 0 ? "" : "-"}M${Math.ceil(Math.abs(s.value))}`;
-  return `${s.value > 0 ? "+" : ""}${(s.value / 100).toFixed(1)}`;
+  const pawns = (s.value / 100).toFixed(1);
+  return pawns === "-0.0" ? "0.0" : `${s.value > 0 ? "+" : ""}${pawns}`;
 };

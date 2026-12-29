@@ -1,11 +1,30 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BotFace } from "../components/BotFace";
-import { Chips, Icon, signed, Toggle } from "../components/ui";
-import { BOTS, botById, nearestBot, TEMPERAMENTS, type Temperament } from "../lib/bots";
-import { shuffledFen } from "../lib/chess960";
+import { ChatToggle, Helpers } from "../components/Helpers";
+import { Chips, Icon, signed } from "../components/ui";
+import {
+  BOTS,
+  botById,
+  nearestBot,
+  TEMPERAMENTS,
+  TIERS,
+  type Temperament,
+  type Tier,
+} from "../lib/bots";
+import { shuffledFen } from "../lib/rules";
 import { stakes } from "../lib/rating";
 import { BOT_RD, currentRating } from "../lib/results";
-import { setState, uid, useStore, type GameSetup, type LiveGame } from "../lib/store";
+import {
+  NO_HELP,
+  PRACTICE,
+  RATING_NAMES,
+  ratingKey,
+  setState,
+  uid,
+  useStore,
+  type GameSetup,
+  type LiveGame,
+} from "../lib/store";
 import { poolFor, POOL_NAMES, PRESETS, tcLabel, type Pool } from "../lib/time";
 import { GameOver, GameScreen } from "./Game";
 
@@ -51,10 +70,16 @@ function Setup() {
   );
   const set = (patch: Partial<GameSetup>) => setSetup((s) => ({ ...s, ...patch }));
   const bot = botById(setup.botId);
-  const pool = poolFor(setup.tc);
-  const me = currentRating(state, pool);
+  const key = ratingKey(setup);
+  const me = currentRating(state, key);
   const odds = useMemo(() => stakes(me, { r: bot.rating, rd: BOT_RD }), [me.r, me.rd, bot.rating]);
-  const shown = BOTS.filter((b) => filter === "all" || b.temperament === filter);
+  const tiers = (Object.keys(TIERS) as Tier[])
+    .map((tier) => ({
+      tier,
+      bots: BOTS.filter((b) => b.tier === tier && (filter === "all" || b.temperament === filter)),
+    }))
+    .filter((t) => t.bots.length > 0);
+  const peers = BOTS.filter((b) => b.tier === bot.tier);
   const nearest = nearestBot(me.r);
   const roster = useRef<HTMLDivElement>(null);
   // The roster scrolls sideways on a phone, so start it at whoever is picked.
@@ -62,7 +87,10 @@ function Setup() {
     const el = roster.current;
     const b = el?.querySelector<HTMLElement>('[aria-pressed="true"]');
     if (el && b)
-      el.scrollLeft = b.offsetLeft - el.offsetLeft - (el.clientWidth - b.clientWidth) / 2;
+      el.scrollLeft +=
+        b.getBoundingClientRect().left -
+        el.getBoundingClientRect().left -
+        (el.clientWidth - b.clientWidth) / 2;
   }, []);
   const mood = TEMPERAMENTS[bot.temperament];
   const byPool = PRESETS.reduce(
@@ -90,20 +118,27 @@ function Setup() {
           ]}
         />
         <div className="bots" ref={roster} role="group" aria-label="Opponents">
-          {shown.map((b) => (
-            <button
-              key={b.id}
-              className="bot"
-              aria-pressed={b.id === bot.id}
-              onClick={() => set({ botId: b.id })}
-            >
-              <BotFace bot={b} />
-              <strong>{b.name}</strong>
-              <span>
-                {b.rating}
-                {b === nearest && <em> your level</em>}
-              </span>
-            </button>
+          {tiers.map(({ tier, bots }) => (
+            <div key={tier} className="tier" role="group" aria-labelledby={`tier-${tier}`}>
+              <h2 id={`tier-${tier}`}>{TIERS[tier]}</h2>
+              <div>
+                {bots.map((b) => (
+                  <button
+                    key={b.id}
+                    className="bot"
+                    aria-pressed={b.id === bot.id}
+                    onClick={() => set({ botId: b.id })}
+                  >
+                    <BotFace bot={b} />
+                    <strong>{b.name}</strong>
+                    <span>
+                      {b.rating} <small>{TEMPERAMENTS[b.temperament].label}</small>
+                      {b === nearest && <em>Your level</em>}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
           ))}
         </div>
       </section>
@@ -121,9 +156,54 @@ function Setup() {
         <p className="plan">
           <strong>{mood.label}.</strong> {bot.style}. {mood.practise}.
         </p>
+        {peers.length > 1 && (
+          <div className="peers" role="group" aria-label="Same strength, different style">
+            <span>Same strength, different style</span>
+            <div>
+              {peers.map((b) => (
+                <button
+                  key={b.id}
+                  aria-pressed={b.id === bot.id}
+                  aria-label={`${b.name}, ${TEMPERAMENTS[b.temperament].label}`}
+                  onClick={() => set({ botId: b.id })}
+                >
+                  <BotFace bot={b} size={44} />
+                  {TEMPERAMENTS[b.temperament].label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <h3>Variant</h3>
+        <Chips<"standard" | "960">
+          label="Variant"
+          value={setup.shuffle ? "960" : "standard"}
+          onChange={(v) => set({ shuffle: v === "960" })}
+          options={[
+            { id: "standard", name: "Standard" },
+            { id: "960", name: "Chess960" },
+          ]}
+        />
+        {setup.shuffle && (
+          <p className="fine">
+            The back rank is shuffled into one of 960 set-ups, so openings you've memorised won't
+            help. To castle, move your king onto its rook.
+          </p>
+        )}
 
         <h3>Clock</h3>
         <div className="clocks">
+          <div role="group" aria-label="No timer">
+            <span>Relaxed</span>
+            <button
+              className="chip"
+              aria-pressed={!setup.tc}
+              onClick={() => (setCustom(false), set({ tc: null }))}
+            >
+              No timer
+            </button>
+          </div>
           {(Object.keys(byPool) as Pool[]).map((k) => (
             <div key={k} role="group" aria-label={POOL_NAMES[k]}>
               <span>{POOL_NAMES[k]}</span>
@@ -137,15 +217,6 @@ function Setup() {
                   {tcLabel(p)}
                 </button>
               ))}
-              {k === "classical" && (
-                <button
-                  className="chip"
-                  aria-pressed={!setup.tc}
-                  onClick={() => (setCustom(false), set({ tc: null }))}
-                >
-                  No clock
-                </button>
-              )}
             </div>
           ))}
           <div>
@@ -153,7 +224,10 @@ function Setup() {
             <button
               className="chip"
               aria-pressed={custom}
-              onClick={() => (setCustom(true), set({ tc: setup.tc ?? { min: 7, inc: 2 } }))}
+              onClick={() => (
+                setCustom(true),
+                set({ tc: setup.tc && setup.tc.min >= 1 ? setup.tc : { min: 7, inc: 2 } })
+              )}
             >
               Custom
             </button>
@@ -198,46 +272,42 @@ function Setup() {
 
         <h3>Rules</h3>
         <div className="mode" role="group" aria-label="Game type">
-          <button aria-pressed={setup.rated} onClick={() => set({ rated: true, shuffle: false })}>
+          <button aria-pressed={setup.rated} onClick={() => set({ rated: true })}>
             <strong>Rated</strong>
-            <span>Counts towards your {POOL_NAMES[pool].toLowerCase()} rating. No help.</span>
+            <span>Counts towards your {RATING_NAMES[key]} rating. No help.</span>
           </button>
-          <button aria-pressed={!setup.rated} onClick={() => set({ rated: false })}>
+          <button
+            aria-pressed={!setup.rated}
+            onClick={() =>
+              set({
+                rated: false,
+                assists: Object.values(setup.assists).some(Boolean) ? setup.assists : PRACTICE,
+              })
+            }
+          >
             <strong>Practice</strong>
             <span>Take moves back, get hints, learn. Rating stays put.</span>
           </button>
         </div>
-        {!setup.rated && (
-          <div className="toggles">
-            {(
-              [
-                ["takebacks", "Take backs", "Undo as often as you like"],
-                ["hints", "Hints", "Show the engine's favourite move"],
-                ["coach", "Coach", "Tell me when I slip, and what was better"],
-                ["evalBar", "Evaluation bar", "Who's winning, live"],
-              ] as const
-            ).map(([k, label, hint]) => (
-              <Toggle
-                key={k}
-                label={label}
-                hint={hint}
-                on={setup.assists[k]}
-                onChange={(v) => set({ assists: { ...setup.assists, [k]: v } })}
-              />
-            ))}
-            <Toggle
-              label="Shuffled back rank"
-              hint="Chess960 starting positions, without castling"
-              on={setup.shuffle}
-              onChange={(v) => set({ shuffle: v })}
-            />
-          </div>
-        )}
+        <h3>Options</h3>
+        {setup.rated && <p className="fine">Switching on any helper makes this a practice game.</p>}
+        <div className="toggles">
+          <Helpers
+            value={setup.rated ? NO_HELP : setup.assists}
+            onChange={(k, on) =>
+              set({
+                rated: false,
+                assists: { ...(setup.rated ? NO_HELP : setup.assists), [k]: on },
+              })
+            }
+          />
+          <ChatToggle />
+        </div>
         <div className="start">
           {setup.rated && (
             <p className="odds">
               <span>
-                {POOL_NAMES[pool]} <b>{Math.round(me.r)}</b>
+                {RATING_NAMES[key]} <b>{Math.round(me.r)}</b>
               </span>
               <span>
                 Win <b className="up">{signed(odds.win)}</b>

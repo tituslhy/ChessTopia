@@ -7,11 +7,12 @@
  *
  *   npx tsx scripts/calibrate.ts <minutes> [gamesFile]
  */
+import type { Chess } from "chess.js";
+import { newGame } from "../src/lib/rules";
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
-import { Chess } from "chess.js";
-import type { Book } from "../src/lib/book";
-import { bookMove, BOTS, chooseMove, openingMove, type Bot } from "../src/lib/bots";
+import { BOTS, think, type Bot } from "../src/lib/bots";
 import { NodeEngine } from "./engine-node";
+import { loadMaia } from "./maia-node";
 
 type Player = { key: string; bot?: Bot; elo?: number };
 type Result = { w: string; b: string; s: number; moves?: string };
@@ -20,7 +21,6 @@ const minutes = Number(process.argv[2] ?? 10);
 const file = process.argv[3] ?? "/tmp/calibration.jsonl";
 const ANCHORS = [1320, 1500, 1700, 1900, 2100, 2300, 2500, 2800];
 const LANES = 4;
-const BOOK: Book = JSON.parse(readFileSync("public/book.json", "utf8"));
 
 const players: Player[] = [
   ...BOTS.map((bot) => ({ key: bot.id, bot })),
@@ -34,13 +34,11 @@ function anchorDepth(elo: number) {
   return Math.max(2, Math.floor(Math.max(0, level)) + 2);
 }
 
-async function pickMove(engine: NodeEngine, p: Player, game: Chess, history: string[]) {
+const maia = loadMaia();
+
+async function pickMove(engine: NodeEngine, p: Player, game: Chess) {
   if (p.elo) return (await engine.search(game.fen(), `depth ${anchorDepth(p.elo)}`)).best;
-  const bot = p.bot!;
-  const known = openingMove(bot, history, Math.random) ?? bookMove(bot, BOOK, game, Math.random);
-  if (known) return known;
-  const { lines, best } = await engine.search(game.fen(), `nodes ${bot.nodes}`, bot.lines);
-  return chooseMove(bot, lines, game, Math.random) ?? best;
+  return think(p.bot!, game, await maia, (fen, go, lines) => engine.search(fen, go, lines));
 }
 
 async function play(engines: NodeEngine[], white: Player, black: Player): Promise<Result> {
@@ -50,11 +48,11 @@ async function play(engines: NodeEngine[], white: Player, black: Player): Promis
     if (p.elo) engines[i].send(`setoption name UCI_Elo value ${p.elo}`);
     await engines[i].newGame();
   }
-  const game = new Chess();
+  const game = newGame();
   const history: string[] = [];
   while (!game.isGameOver() && history.length < 300) {
     const turn = history.length % 2;
-    const move = await pickMove(engines[turn], sides[turn], game, history);
+    const move = await pickMove(engines[turn], sides[turn], game);
     if (!move) break;
     history.push(move);
     game.move(move);
