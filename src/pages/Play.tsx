@@ -49,22 +49,36 @@ export function Play() {
   const [playing, setPlaying] = useState<string | null>(null);
   // Kept here so the board doesn't turn round when the game ends.
   const [spin, setSpin] = useState(false);
+  /** A practice game left for a new bot, in case that was a slip of the finger. */
+  const [dropped, setDropped] = useState<LiveGame | null>(null);
   const finished = useStore((s) => s.games.find((g) => g.id === playing));
   if (live) {
     if (playing !== live.id) {
       setPlaying(live.id);
       setSpin(false);
+      setDropped(null);
     }
-    return <GameScreen key={live.id} live={live} spin={spin} onSpin={setSpin} />;
+    return (
+      <GameScreen
+        key={live.id}
+        live={live}
+        spin={spin}
+        onSpin={setSpin}
+        onLeave={(kept) => {
+          setPlaying(null);
+          setDropped(kept);
+        }}
+      />
+    );
   }
   if (finished) return <GameOver game={finished} spin={spin} onClose={() => setPlaying(null)} />;
-  return <Setup />;
+  return <Setup dropped={dropped} />;
 }
 
 type Filter = "all" | Temperament;
 type ColorPick = "w" | "b" | "random";
 
-function Setup() {
+function Setup({ dropped }: { dropped: LiveGame | null }) {
   const last = useStore((s) => s.lastSetup);
   const state = useStore((s) => s);
   const [setup, setSetup] = useState<GameSetup>(last);
@@ -111,6 +125,14 @@ function Setup() {
     <div className="setup">
       <section className="roster">
         <h1>Pick a fight</h1>
+        {dropped && (
+          <p className="dropped" role="status">
+            <span>You left your game against {botById(dropped.botId).name}. No result.</span>
+            <button className="link" onClick={() => setState((s) => ({ ...s, live: dropped }))}>
+              Go back to it
+            </button>
+          </p>
+        )}
         <Chips<Filter>
           label="Playing style"
           value={filter}

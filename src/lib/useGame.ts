@@ -192,10 +192,12 @@ export function useGame(live: LiveGame, viewed: string) {
     );
   };
 
-  /** Before both sides have moved, leaving costs nothing. */
+  /** Practice games, and any game before both sides have moved, can be dropped without a result. */
+  const free = !live.rated || moves.length < 2;
+  const resign = () => end("loss", "You resigned", stopped());
   const leave = () => {
-    if (moves.length < 2) setState((s) => ({ ...s, live: null }));
-    else end("loss", "You resigned", stopped());
+    if (free) setState((s) => ({ ...s, live: null }));
+    else resign();
   };
 
   return {
@@ -213,6 +215,8 @@ export function useGame(live: LiveGame, viewed: string) {
     slip,
     canTakeBack,
     takeBack,
+    free,
+    resign,
     leave,
     engineError,
     retryEngine: () => {

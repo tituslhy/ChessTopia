@@ -4,11 +4,12 @@ import { EngineLines, EvalBar } from "../components/Analysis";
 import { Board, isRightClick, type Arrow, type Mark } from "../components/Board";
 import { BotFace } from "../components/BotFace";
 import { Piece, type PieceType } from "../components/Piece";
-import { Delta, Icon } from "../components/ui";
+import { Delta, Icon, signed } from "../components/ui";
 import { botById } from "../lib/bots";
 import { GradeIcon } from "../components/Grade";
 import { ChatToggle, Helpers } from "../components/Helpers";
-import { canResume, resumeGame } from "../lib/results";
+import { stakes } from "../lib/rating";
+import { BOT_RD, canResume, currentRating, resumeGame } from "../lib/results";
 import { positions, type Grade } from "../lib/review";
 import { go } from "../lib/router";
 import {
@@ -158,11 +159,14 @@ export function GameScreen({
   live,
   spin,
   onSpin,
+  onLeave,
 }: {
   live: LiveGame;
   /** The player turned the board round. */
   spin: boolean;
   onSpin: (on: boolean) => void;
+  /** Off to pick a new bot. Gets the game if it was dropped without a result. */
+  onLeave: (dropped: LiveGame | null) => void;
 }) {
   useEffect(() => void window.scrollTo(0, 0), []);
   const { at: ply, goTo, browsing } = useLookBack(live.moves.length);
@@ -172,11 +176,21 @@ export function GameScreen({
   const chatOn = useStore((s) => s.settings.chat);
   const [hint, setHint] = useState<string | null>(null);
   const [sure, setSure] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const [dismissed, setDismissed] = useState(-1);
   const flipped = (live.color === "b") !== spin;
   const sans = useMemo(() => sanList(live.startFen, live.moves), [live.startFen, live.moves]);
   const taken = useCaptures(fens[ply], live.startFen);
   const rating = useStore((s) => Math.round(s.ratings[ratingKey(live)].r));
+  const cost = useStore(
+    (s) => stakes(currentRating(s, ratingKey(live)), { r: g.bot.rating, rd: BOT_RD }).loss,
+  );
+  const newBot = () => {
+    const kept = g.free && live.moves.length > 1 ? live : null;
+    g.leave();
+    onLeave(kept);
+    window.scrollTo(0, 0);
+  };
   const assists = live.rated ? null : live.assists;
   const myTurn = g.turn === live.color;
 
@@ -233,7 +247,7 @@ export function GameScreen({
       />
     );
   };
-  const showSlip = g.slip && dismissed !== g.slip.ply && !browsing;
+  const showSlip = !leaving && g.slip && dismissed !== g.slip.ply && !browsing;
 
   return (
     <div className="split game">
@@ -279,6 +293,21 @@ export function GameScreen({
             <button className="quiet" onClick={g.retryEngine}>
               Try again
             </button>
+          </section>
+        )}
+        {leaving && (
+          <section className="panel note" role="alertdialog" aria-label="Leave this game?">
+            <p>
+              <strong>This one's rated.</strong> Leaving now counts as a loss ({signed(cost)}).
+            </p>
+            <div className="row">
+              <button className="quiet danger" onClick={newBot}>
+                Leave
+              </button>
+              <button className="quiet" autoFocus onClick={() => setLeaving(false)}>
+                Keep playing
+              </button>
+            </div>
           </section>
         )}
         {showSlip && (
@@ -332,12 +361,15 @@ export function GameScreen({
             <button className="quiet" onClick={() => onSpin(!spin)}>
               <Icon name="flip" /> Flip
             </button>
+            <button className="quiet" onClick={() => (g.free ? newBot() : setLeaving(true))}>
+              <Icon name="play" /> New bot
+            </button>
             <button
               className={`quiet${sure ? " danger" : ""}`}
-              onClick={() => (live.moves.length < 2 || sure ? g.leave() : setSure(true))}
+              disabled={live.moves.length < 2}
+              onClick={() => (sure ? g.resign() : setSure(true))}
             >
-              <Icon name="flag" />{" "}
-              {live.moves.length < 2 ? "Cancel" : sure ? "Really resign?" : "Resign"}
+              <Icon name="flag" /> {sure ? "Really resign?" : "Resign"}
             </button>
           </div>
           <small className="fine">
