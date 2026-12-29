@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { newRating, type Rating } from "./rating";
 import { dayKey, poolFor, POOL_NAMES, POOLS, type Pool, type TimeControl } from "./time";
-import { DEFAULT_STYLE, type Style } from "./themes";
+import { DEFAULT_STYLE, type Style, type Mode } from "./themes";
 import type { Score } from "./uci";
 
 export type RatingKey = Pool | "chess960" | "puzzle";
@@ -85,6 +85,8 @@ export interface Settings {
   autoNext: boolean;
   engineLines: boolean;
   dailyGoal: number;
+  /** Light or dark, for everything around the board. */
+  mode: Mode;
 }
 
 export interface RatingEntry extends Rating {
@@ -94,6 +96,8 @@ export interface RatingEntry extends Rating {
   start: number;
   peak: number;
   low: number;
+  /** When the player last set it by hand. The peak, low and chart count from here. */
+  since?: number;
 }
 
 export interface State {
@@ -197,6 +201,7 @@ export function initialState(start = 1000, rd = 350): State {
       autoNext: false,
       engineLines: true,
       dailyGoal: 10,
+      mode: "dark",
     },
   };
 }
@@ -221,6 +226,10 @@ function withRange(raw: Partial<State>, key: RatingKey, entry: RatingEntry): Rat
   return { ...entry, start, peak: Math.max(...all), low: Math.min(...all) };
 }
 
+/** Two rooms used to be the only light ones. Whoever picked one keeps it light. */
+const oldMode = (raw: Partial<State>): Mode =>
+  ["daylight", "garden"].includes(raw.style?.room ?? "") ? "light" : "dark";
+
 /** Fill in anything an older or partial save is missing, and refuse things that aren't saves. */
 export function readSave(text: string | null): State | null {
   if (!text) return null;
@@ -240,7 +249,7 @@ export function readSave(text: string | null): State | null {
       ...raw,
       ratings,
       puzzles: { ...base.puzzles, ...raw.puzzles },
-      settings: { ...base.settings, ...raw.settings },
+      settings: { ...base.settings, mode: oldMode(raw), ...raw.settings },
       style: { ...base.style, ...raw.style },
       lastSetup: { ...setup, assists: assists(setup.assists) },
       live: raw.live ? { ...raw.live, assists: assists(raw.live.assists) } : null,

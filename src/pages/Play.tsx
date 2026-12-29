@@ -13,6 +13,7 @@ import {
 } from "../lib/bots";
 import { shuffledFen } from "../lib/rules";
 import { stakes } from "../lib/rating";
+import { go } from "../lib/router";
 import { BOT_RD, currentRating } from "../lib/results";
 import {
   NO_HELP,
@@ -318,6 +319,17 @@ function Setup() {
               <span>
                 Lose <b className="down">{signed(odds.loss)}</b>
               </span>
+            </p>
+          )}
+          {setup.rated && odds.win < 5 && (
+            <p className="fine">
+              {bot.name} is {Math.round(me.r) - bot.rating} points below your {RATING_NAMES[key]}{" "}
+              rating, so a win proves little and a loss costs a lot. Pick someone closer, or if{" "}
+              {Math.round(me.r)} is too high for you here,{" "}
+              <button className="link" onClick={() => go(`progress/${key}`)}>
+                start it over
+              </button>
+              .
             </p>
           )}
           <button className="primary big" onClick={start}>

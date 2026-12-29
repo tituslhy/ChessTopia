@@ -9,8 +9,8 @@ A daily chess gym for your phone: puzzles at your level, bots with real personal
 - **Any clock, or none.** From 15 seconds each to no timer at all, in standard chess or Chess960 with full castling.
 - **Practice games.** Take backs, evaluation bar, suggestion and threat arrows, move feedback, hints and engine lines, each on its own switch. They never touch your rating.
 - **Review.** An overview with accuracy, a count of every kind of move from brilliant (!!) and best (a star) to blunder (??), and a rough game rating for both sides. Then an evaluation bar, engine lines and the opening's name, and your mistakes become puzzles.
-- **Highs and lows.** Every rating shows where you are now, your peak, where you started and your lowest.
-- **Looks.** 12 boards, 6 piece sets, 8 piece colours and 6 rooms, in any mix.
+- **Highs and lows.** Every rating shows where you are now, your peak, where you started and your lowest. Start any of them over from a level you choose.
+- **Looks.** Light, dark or the same as your device, with 12 boards, 6 piece sets, 8 piece colours and 6 rooms in any mix.
 - **Offline.** After the first visit it works without signal. Add it to your home screen.
 
 Everything you do is stored in your browser. Save a backup under Style.

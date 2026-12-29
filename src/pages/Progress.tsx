@@ -1,26 +1,129 @@
 import { useMemo, useState } from "react";
 import { BotFace } from "../components/BotFace";
 import { RatingChart } from "../components/RatingChart";
-import { Delta } from "../components/ui";
+import { Delta, Icon } from "../components/ui";
 import { botById, TEMPERAMENTS, type Temperament } from "../lib/bots";
 import { THEME_LABELS } from "../lib/puzzles";
-import { SETTLED_RD } from "../lib/rating";
+import { MIN_RATING, SETTLED_RD } from "../lib/rating";
+import { setLevels, undoLevels } from "../lib/results";
 import { go } from "../lib/router";
-import { RATING_NAMES, ratingKey, strongestPool, useStore, type RatingKey } from "../lib/store";
+import {
+  RATING_NAMES,
+  ratingKey,
+  strongestPool,
+  getState,
+  setState,
+  useStore,
+  type RatingKey,
+  type State,
+} from "../lib/store";
 import { POOLS, tcLabel } from "../lib/time";
 
 const KEYS: RatingKey[] = ["puzzle", ...POOLS, "chess960"];
 const nameOf = (k: RatingKey) => RATING_NAMES[k];
 
-export function Progress() {
+/** For when ratings started in the wrong place, such as bullet beginning as high as blitz. */
+function LevelForm({ of }: { of: RatingKey }) {
+  const now = useStore((s) => Math.round(s.ratings[of].r));
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const [keys, setKeys] = useState<RatingKey[]>([]);
+  const [undo, setUndo] = useState<{ keys: RatingKey[]; before: State } | null>(null);
+  const level = Number(text);
+  const ok = keys.length > 0 && Number.isInteger(level) && level >= MIN_RATING && level <= 3200;
+  const all = keys.length === KEYS.length;
+  if (!open)
+    return (
+      <div className="row">
+        <button
+          className="quiet"
+          onClick={() => (setText(String(now)), setKeys([of]), setUndo(null), setOpen(true))}
+        >
+          Start ratings over
+        </button>
+        {undo && (
+          <button
+            className="quiet"
+            onClick={() => (setState((s) => undoLevels(s, undo.keys, undo.before)), setUndo(null))}
+          >
+            <Icon name="undo" /> Undo
+          </button>
+        )}
+      </div>
+    );
+  return (
+    <form
+      className="level"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!ok) return;
+        setUndo({ keys, before: getState() });
+        setState((s) => setLevels(s, keys, level));
+        setOpen(false);
+      }}
+    >
+      <label>
+        Start again from
+        <input
+          type="number"
+          inputMode="numeric"
+          min={MIN_RATING}
+          max={3200}
+          step={1}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+        />
+      </label>
+      <div className="which" role="group" aria-label="Which ratings">
+        <button
+          type="button"
+          className="chip"
+          aria-pressed={all}
+          onClick={() => setKeys(all ? [] : KEYS)}
+        >
+          All
+        </button>
+        {KEYS.map((k) => (
+          <button
+            key={k}
+            type="button"
+            className="chip"
+            aria-pressed={keys.includes(k)}
+            onClick={() => setKeys(keys.includes(k) ? keys.filter((x) => x !== k) : [...keys, k])}
+          >
+            {nameOf(k)}
+          </button>
+        ))}
+      </div>
+      <div className="row">
+        <button className="primary" disabled={!ok}>
+          {ok
+            ? `Set ${keys.length === 1 ? nameOf(keys[0]) : `${keys.length} ratings`} to ${level}`
+            : "Pick a number and a rating"}
+        </button>
+        <button type="button" className="quiet" onClick={() => setOpen(false)}>
+          Cancel
+        </button>
+      </div>
+      <p className="fine">
+        The ones you pick get a new start, peak, lowest and chart. The rest don't change, and your
+        games all stay.
+      </p>
+    </form>
+  );
+}
+
+export function Progress({ show }: { show?: string }) {
   const s = useStore((x) => x);
   const [key, setKey] = useState<RatingKey>(() => {
+    if (KEYS.includes(show as RatingKey)) return show as RatingKey;
     const pool = strongestPool(s);
     return s.ratings[pool].games > 0 ? pool : "puzzle";
   });
+  const since = s.ratings[key].since;
   const points = useMemo(
-    () => s.history.filter((h) => h.key === key).slice(-200),
-    [s.history, key],
+    () => s.history.filter((h) => h.key === key && h.t >= (since ?? 0)).slice(-200),
+    [s.history, key, since],
   );
   const styles = (Object.keys(TEMPERAMENTS) as Temperament[]).map((id) => {
     const games = s.games.filter((g) => botById(g.botId).temperament === id);
@@ -76,6 +179,7 @@ export function Progress() {
           Beating someone at your own level gains as much as losing costs. You gain less for beating
           a much weaker bot, and lose less to a much stronger one.
         </p>
+        <LevelForm of={key} />
       </section>
 
       <div className="columns">

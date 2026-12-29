@@ -8,7 +8,7 @@ import { getState } from "./lib/store";
 import { applyRoom } from "./lib/themes";
 import "./app.css";
 
-applyRoom(getState().style.room);
+applyRoom(getState().style.room, getState().settings.mode)();
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <App />

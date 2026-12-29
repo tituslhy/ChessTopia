@@ -15,6 +15,8 @@ import {
   recordPuzzle,
   resumeGame,
   reviewCard,
+  setLevels,
+  undoLevels,
   verdict,
 } from "../src/lib/results";
 import {
@@ -36,6 +38,7 @@ import {
   streak,
   type GameRecord,
   type LiveGame,
+  type RatingKey,
 } from "../src/lib/store";
 import { BOARDS, FINISHES, PIECE_SETS, PRESETS, ROOMS } from "../src/lib/themes";
 import { botThinkMs, clockText, lowMs, poolFor, tcLabel } from "../src/lib/time";
@@ -484,6 +487,70 @@ describe("banter", () => {
     expect(momentOf({ san: "Nxe5+", captured: "q" }, false)).toBe("loses");
     expect(momentOf({ san: "Qh5+" }, false)).toBe("checked");
     expect(momentOf({ san: "exd5", captured: "p" }, true)).toBe("idle");
+  });
+});
+
+describe("starting ratings over", () => {
+  const all = Object.keys(initialState().ratings) as RatingKey[];
+  const played = () => {
+    let s = initialState(1800, 170);
+    for (const result of ["win", "loss"] as const) s = finishGame(s, live(), result, "Checkmate");
+    return s;
+  };
+  it("sets everything but blitz to 1500, and keeps blitz and the games", () => {
+    const s = played();
+    const next = setLevels(
+      s,
+      all.filter((k) => k !== "blitz"),
+      1500,
+    );
+    expect(next.ratings.blitz).toEqual(s.ratings.blitz);
+    expect(next.games).toEqual(s.games);
+    for (const k of all)
+      if (k !== "blitz")
+        expect(next.ratings[k]).toMatchObject({ r: 1500, start: 1500, peak: 1500, low: 1500 });
+    expect(readSave(JSON.stringify(next))!.ratings).toEqual(next.ratings);
+  });
+  it("can be undone", () => {
+    const s = played();
+    const next = undoLevels(
+      setLevels(s, ["blitz", "rapid"], 1500, Date.now() + 1000),
+      ["blitz", "rapid"],
+      s,
+    );
+    expect(next.ratings).toEqual(s.ratings);
+    expect(next.history).toEqual(s.history);
+  });
+  it("makes an even game worth the same both ways again", () => {
+    const { bullet } = setLevels(initialState(1950), ["bullet"], 1500).ratings;
+    const even = stakes(bullet, { r: 1500, rd: 50 });
+    expect(even.win).toBe(-even.loss);
+    expect(stakes(bullet, { r: 1300, rd: 50 }).win).toBeGreaterThan(20);
+  });
+  it("stays between the lowest and highest rating there is", () => {
+    expect(setLevels(initialState(), ["bullet"], -5).ratings.bullet.r).toBe(100);
+    expect(setLevels(initialState(), ["bullet"], 9999).ratings.bullet.r).toBe(3200);
+  });
+});
+
+describe("light and dark", () => {
+  it("has every colour of every room in both", () => {
+    for (const room of ROOMS)
+      for (const vars of [room.dark, room.light]) {
+        expect(Object.keys(vars)).toHaveLength(11);
+        for (const c of Object.values(vars)) expect(c).toMatch(/^#[0-9a-f]{6}([0-9a-f]{2})?$/);
+      }
+  });
+  it("keeps older saves looking the way they did", () => {
+    const old = (room: string) => {
+      const s = JSON.parse(JSON.stringify(initialState()));
+      delete s.settings.mode;
+      s.style.room = room;
+      return readSave(JSON.stringify(s))!.settings.mode;
+    };
+    expect(["study", "daylight", "garden", "ember"].map(old)).toEqual([
+      ...["dark", "light", "light", "dark"],
+    ]);
   });
 });
 

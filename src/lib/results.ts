@@ -1,7 +1,7 @@
 import { paceFactor, targetMs } from "./pace";
 import { Chess } from "chess.js";
 import { botById } from "./bots";
-import { afterBreak, updateRating } from "./rating";
+import { afterBreak, MIN_RATING, newRating, updateRating } from "./rating";
 import { dayKey } from "./time";
 import {
   ratingKey,
@@ -43,6 +43,7 @@ function rate(
     start: before.start,
     peak: Math.max(before.peak, shown),
     low: Math.min(before.low, shown),
+    since: before.since,
   };
   return {
     delta: shown - Math.round(before.r),
@@ -88,6 +89,31 @@ export function finishGame(
     record.ratingAfter = rated.after;
   } else record.clocks = live.clocks;
   return { ...next, live: null, games: [record, ...next.games].slice(0, 400) };
+}
+
+/** How unsure a rating is when the player says what it should be. */
+export const PICKED_RD = 170;
+
+/** Start the chosen ratings over from a level the player names. Games and other ratings stay. */
+export function setLevels(s: State, keys: RatingKey[], level: number, now = Date.now()): State {
+  const r = Math.round(Math.max(MIN_RATING, Math.min(3200, level)));
+  const ratings = { ...s.ratings };
+  for (const key of keys)
+    ratings[key] = {
+      ...newRating(r, PICKED_RD),
+      ...{ at: now, since: now, games: s.ratings[key].games, start: r, peak: r, low: r },
+    };
+  const marks = keys.map((key) => ({ t: now, key, r }));
+  return { ...s, ratings, history: [...s.history, ...marks].slice(-4000) };
+}
+
+/** Take that back: the ratings and their charts return to how they were in `before`. */
+export function undoLevels(s: State, keys: RatingKey[], before: State): State {
+  const ratings = { ...s.ratings };
+  for (const key of keys) ratings[key] = before.ratings[key];
+  const set = (h: State["history"][number]) =>
+    keys.includes(h.key) && h.t === s.ratings[h.key].since;
+  return { ...s, ratings, history: s.history.filter((h) => !set(h)) };
 }
 
 /** A practice game with take backs can go on after it ends, unless the clock ended it. */

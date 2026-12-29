@@ -157,8 +157,38 @@ nav a:focus-visible {
 nav a[aria-current] {
   color: var(--accent);
 }
-nav .brand {
+nav .brand,
+nav .mode-switch {
   display: none;
+}
+.link {
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: underline;
+}
+.level {
+  display: grid;
+  gap: 12px;
+}
+.which {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.level label {
+  display: grid;
+  gap: 6px;
+  font-weight: 600;
+}
+.level input {
+  width: 8em;
+  min-height: 44px;
+  padding: 6px 12px;
+  border-radius: 11px;
+  border: 1px solid var(--soft);
+  background: var(--raised);
+  font-size: 1.1rem;
+  font-variant-numeric: tabular-nums;
 }
 .split {
   display: grid;
@@ -1779,6 +1809,18 @@ tr.none {
   }
   nav a[aria-current] {
     background: var(--raised);
+  }
+  nav .mode-switch {
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 2px;
+    height: 68px;
+    margin-top: 14px;
+    border-radius: 12px;
+    font-size: 0.875rem;
+    font-weight: 550;
+    color: var(--soft);
   }
   nav .brand {
     display: grid;

@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from "react";
 export type Texture = "none" | "wood" | "marble" | "hatch" | "weave" | "scan";
 export type PieceSet = "staunton" | "classic" | "bauhaus" | "pixel" | "token" | "neon";
 
@@ -197,116 +198,71 @@ export const FINISHES: Finish[] = [
   },
 ];
 
+export type Scheme = "dark" | "light";
+/** What the player asked for. "auto" follows the device. */
+export type Mode = Scheme | "auto";
+
 export interface Room {
   id: string;
   name: string;
-  scheme: "dark" | "light";
-  vars: Record<string, string>;
+  /** Every room comes in both. */
+  dark: Record<string, string>;
+  light: Record<string, string>;
 }
 
-const room = (
-  id: string,
-  name: string,
-  scheme: Room["scheme"],
-  [bg, wash, surface, raised, line, ink, soft, accent, onAccent, good, bad]: string[],
-): Room => ({
+const VARS = [
+  ...["--bg", "--wash", "--surface", "--raised", "--line", "--ink", "--soft"],
+  ...["--accent", "--on-accent", "--good", "--bad"],
+];
+const palette = (colours: string) => {
+  const list = colours.split(" ");
+  return Object.fromEntries(VARS.map((v, i) => [v, list[i]]));
+};
+const room = (id: string, name: string, dark: string, light: string): Room => ({
   id,
   name,
-  scheme,
-  vars: {
-    "--bg": bg,
-    "--wash": wash,
-    "--surface": surface,
-    "--raised": raised,
-    "--line": line,
-    "--ink": ink,
-    "--soft": soft,
-    "--accent": accent,
-    "--on-accent": onAccent,
-    "--good": good,
-    "--bad": bad,
-  },
+  dark: palette(dark),
+  light: palette(light),
 });
 
+// In the order of VARS: dark first, then light.
 export const ROOMS: Room[] = [
-  room("study", "The study", "dark", [
-    "#0f1f1b",
-    "#1d3b32",
-    "#172b26",
-    "#213b34",
-    "#31504699",
-    "#f1f4ea",
-    "#a9bdb1",
-    "#f4bb4a",
-    "#2a1a00",
-    "#7fdc9a",
-    "#ff8f7d",
-  ]),
-  room("daylight", "Daylight", "light", [
-    "#e6edf2",
-    "#ffffff",
-    "#f8fbfd",
-    "#ffffff",
-    "#c3d0da",
-    "#14212c",
-    "#4d6070",
-    "#cf4422",
-    "#ffffff",
-    "#1d7a45",
-    "#b8261c",
-  ]),
-  room("night", "Night train", "dark", [
-    "#10121f",
-    "#262b52",
-    "#191c2e",
-    "#252a43",
-    "#3a406299",
-    "#eef0fb",
-    "#a6adcc",
-    "#93a8ff",
-    "#0d1230",
-    "#7ce0b5",
-    "#ff8f9c",
-  ]),
-  room("arcade", "Arcade", "dark", [
-    "#190c2b",
-    "#4b1766",
-    "#26133f",
-    "#371c59",
-    "#5a358299",
-    "#fbefff",
-    "#c3a6dc",
-    "#ff6fb0",
-    "#31001a",
-    "#6ff2c0",
-    "#ffa05f",
-  ]),
-  room("garden", "Cherry garden", "light", [
-    "#f7e6ea",
-    "#fffafb",
-    "#fff6f8",
-    "#ffffff",
-    "#e6c3cc",
-    "#391a27",
-    "#7a4f5f",
-    "#b52a61",
-    "#ffffff",
-    "#2c7550",
-    "#a8321a",
-  ]),
-  room("ember", "Fireside", "dark", [
-    "#1d1110",
-    "#4c2016",
-    "#2b1a17",
-    "#3d2621",
-    "#62403799",
-    "#fcefe6",
-    "#cfab9c",
-    "#ff8a4f",
-    "#2f0f00",
-    "#a6dc80",
-    "#ff8585",
-  ]),
+  room(
+    "study",
+    "The study",
+    "#0f1f1b #1d3b32 #172b26 #213b34 #31504699 #f1f4ea #a9bdb1 #f4bb4a #2a1a00 #7fdc9a #ff8f7d",
+    "#e9ede2 #fdfdf6 #f8faf2 #ffffff #c5cfbe #16261f #4d6156 #8f5a00 #ffffff #1f7543 #b3301f",
+  ),
+  room(
+    "daylight",
+    "Skylight",
+    "#101820 #223a4c #18242e #22323f #38506399 #edf4f9 #a3b7c6 #ff8f6b #330d00 #7bdca0 #ff9088",
+    "#e6edf2 #ffffff #f8fbfd #ffffff #c3d0da #14212c #4d6070 #b93a1a #ffffff #1d7a45 #b8261c",
+  ),
+  room(
+    "night",
+    "Night train",
+    "#10121f #262b52 #191c2e #252a43 #3a406299 #eef0fb #a6adcc #93a8ff #0d1230 #7ce0b5 #ff8f9c",
+    "#e8eaf6 #fdfdff #f8f9ff #ffffff #c6cbe4 #171a33 #535a80 #3f55c6 #ffffff #1b7454 #b5263c",
+  ),
+  room(
+    "arcade",
+    "Arcade",
+    "#190c2b #4b1766 #26133f #371c59 #5a358299 #fbefff #c3a6dc #ff6fb0 #31001a #6ff2c0 #ffa05f",
+    "#f1e7fa #fffaff #fbf6ff #ffffff #d6c2e8 #2a1140 #68497f #b81a6c #ffffff #11734f #a8430a",
+  ),
+  room(
+    "garden",
+    "Cherry garden",
+    "#23121a #54213a #311a25 #452634 #6b3d5099 #ffeff4 #d6a9b9 #ff8db4 #3a0419 #8fdcaa #ff9a80",
+    "#f7e6ea #fffafb #fff6f8 #ffffff #e6c3cc #391a27 #7a4f5f #b52a61 #ffffff #2c7550 #a8321a",
+  ),
+  room(
+    "ember",
+    "Fireside",
+    "#1d1110 #4c2016 #2b1a17 #3d2621 #62403799 #fcefe6 #cfab9c #ff8a4f #2f0f00 #a6dc80 #ff8585",
+    "#f6e9df #fffaf5 #fff6ef #ffffff #e2c8b8 #351a10 #75523f #b0430e #ffffff #416f1c #b02a2a",
+  ),
 ];
 
 /** Ready-made combinations. Everything in them can still be swapped separately. */
@@ -370,10 +326,34 @@ export const shuffleStyle = (rng: () => number = Math.random): Style => ({
   room: pickOne(ROOMS, rng).id,
 });
 
-export function applyRoom(id: string) {
-  const r = roomTheme(id);
-  const root = document.documentElement;
-  Object.entries(r.vars).forEach(([k, v]) => root.style.setProperty(k, v));
-  root.style.colorScheme = r.scheme;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", r.vars["--bg"]);
+const wantsLight = () => matchMedia("(prefers-color-scheme: light)");
+const schemeOf = (mode: Mode): Scheme =>
+  mode === "auto" ? (wantsLight().matches ? "light" : "dark") : mode;
+
+/** The scheme on screen right now, kept fresh while it follows the device. */
+export const useScheme = (mode: Mode): Scheme =>
+  useSyncExternalStore(
+    (tell) => {
+      const device = wantsLight();
+      device.addEventListener("change", tell);
+      return () => device.removeEventListener("change", tell);
+    },
+    () => schemeOf(mode),
+  );
+
+/** Colour the whole app. Returns a clean-up that stops following the device. */
+export function applyRoom(id: string, mode: Mode): () => void {
+  const paint = () => {
+    const scheme = schemeOf(mode);
+    const vars = roomTheme(id)[scheme];
+    const root = document.documentElement;
+    Object.entries(vars).forEach(([k, v]) => root.style.setProperty(k, v));
+    root.style.colorScheme = scheme;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", vars["--bg"]);
+  };
+  paint();
+  if (mode !== "auto") return () => {};
+  const device = wantsLight();
+  device.addEventListener("change", paint);
+  return () => device.removeEventListener("change", paint);
 }

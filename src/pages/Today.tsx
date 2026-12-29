@@ -4,7 +4,7 @@ import { PuzzleBoard, PuzzleHelp, PuzzleTimer, sideToMove } from "../components/
 import { Delta } from "../components/ui";
 import { BOTS, botById, nearestBot, TEMPERAMENTS } from "../lib/bots";
 import { dailyPuzzle, THEME_LABELS } from "../lib/puzzles";
-import { recordPuzzle, type PuzzleLike } from "../lib/results";
+import { PICKED_RD, recordPuzzle, type PuzzleLike } from "../lib/results";
 import { go } from "../lib/router";
 import { getState, initialState, setState, streak, strongestPool, useStore } from "../lib/store";
 import { dayKey, POOL_NAMES, tcLabel } from "../lib/time";
@@ -22,7 +22,8 @@ function Welcome() {
       <h1>How strong are you right now?</h1>
       <p>
         Pick the closest one. It only sets where your ratings start. The first few games and puzzles
-        will move them quickly to where they belong.
+        will move them quickly to where they belong. If you're much stronger at some clocks than
+        others, you can set each rating on its own under Progress.
       </p>
       <div className="levels">
         {LEVELS.map((l) => (
@@ -32,7 +33,7 @@ function Welcome() {
               setState((s) => ({
                 ...s,
                 welcomed: true,
-                ratings: initialState(l.r, 170).ratings,
+                ratings: initialState(l.r, PICKED_RD).ratings,
                 lastSetup: { ...s.lastSetup, botId: nearestBot(l.r).id },
               }))
             }

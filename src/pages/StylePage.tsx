@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { Board, boardStyle } from "../components/Board";
 import { Piece } from "../components/Piece";
-import { Icon, Toggle } from "../components/ui";
+import { Chips, Icon, Toggle } from "../components/ui";
 import { getState, readSave, setState, useStore, type Settings } from "../lib/store";
 import {
   boardTheme,
@@ -12,6 +12,8 @@ import {
   roomTheme,
   ROOMS,
   shuffleStyle,
+  useScheme,
+  type Mode,
   type Style,
 } from "../lib/themes";
 import { dayKey } from "../lib/time";
@@ -33,6 +35,7 @@ function Swatch({ style }: { style: Style }) {
 export function StylePage() {
   const style = useStore((s) => s.style);
   const settings = useStore((s) => s.settings);
+  const scheme = useScheme(settings.mode);
   const set = (patch: Partial<Style>) =>
     setState((s) => ({ ...s, style: { ...s.style, ...patch } }));
   const same = (a: Style, b: Style) =>
@@ -57,6 +60,17 @@ export function StylePage() {
       </div>
       <div className="side">
         <h1>Make it yours</h1>
+        <h2>Light or dark</h2>
+        <Chips<Mode>
+          label="Light or dark"
+          value={settings.mode}
+          onChange={(mode) => setState((s) => ({ ...s, settings: { ...s.settings, mode } }))}
+          options={[
+            { id: "light", name: "Light" },
+            { id: "dark", name: "Dark" },
+            { id: "auto", name: "Same as my device" },
+          ]}
+        />
         <button className="primary" onClick={() => set(shuffleStyle())}>
           <Icon name="dice" /> Shuffle everything
         </button>
@@ -114,7 +128,7 @@ export function StylePage() {
               r.name,
               style.room === r.id,
               { room: r.id },
-              <span className="roomlet" style={roomTheme(r.id).vars as React.CSSProperties}>
+              <span className="roomlet" style={roomTheme(r.id)[scheme] as React.CSSProperties}>
                 <i />
                 <b />
               </span>,

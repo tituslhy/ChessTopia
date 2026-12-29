@@ -2,8 +2,8 @@ import { Component, useEffect, type ReactNode } from "react";
 import { PieceDefs } from "./components/Piece";
 import { Icon } from "./components/ui";
 import { useRoute } from "./lib/router";
-import { didSaveFail, useStore } from "./lib/store";
-import { applyRoom } from "./lib/themes";
+import { didSaveFail, setState, useStore } from "./lib/store";
+import { applyRoom, useScheme } from "./lib/themes";
 import { Play } from "./pages/Play";
 import { Progress } from "./pages/Progress";
 import { Puzzles } from "./pages/Puzzles";
@@ -37,11 +37,29 @@ class Catch extends Component<{ children: ReactNode }, { failed: boolean }> {
   }
 }
 
+/** On wide screens the switch sits in the side rail. On a phone it's at the top of Style. */
+function ModeSwitch() {
+  const light = useScheme(useStore((s) => s.settings.mode)) === "light";
+  return (
+    <button
+      className="mode-switch"
+      aria-label={light ? "Switch to dark" : "Switch to light"}
+      onClick={() =>
+        setState((s) => ({ ...s, settings: { ...s.settings, mode: light ? "dark" : "light" } }))
+      }
+    >
+      <Icon name={light ? "moon" : "sun"} />
+      <span>{light ? "Dark" : "Light"}</span>
+    </button>
+  );
+}
+
 export function App() {
   const [page = "today", ...rest] = useRoute();
   const room = useStore((s) => s.style.room);
   const saveFailed = useStore(() => didSaveFail());
-  useEffect(() => applyRoom(room), [room]);
+  const mode = useStore((s) => s.settings.mode);
+  useEffect(() => applyRoom(room, mode), [room, mode]);
   const tab = page === "review" ? "progress" : page;
   return (
     <>
@@ -56,6 +74,7 @@ export function App() {
             <span>{name}</span>
           </a>
         ))}
+        <ModeSwitch />
       </nav>
       <main>
         {saveFailed && (
@@ -72,7 +91,7 @@ export function App() {
           ) : page === "puzzles" ? (
             <Puzzles path={rest} />
           ) : page === "progress" ? (
-            <Progress />
+            <Progress show={rest[0]} />
           ) : page === "review" ? (
             <Review id={rest[0]} />
           ) : page === "style" ? (
