@@ -53,6 +53,21 @@ export function Progress() {
         ))}
       </div>
       <section className="panel">
+        <div className="stats four">
+          {(
+            [
+              ["Now", r.r],
+              ["Peak", r.peak],
+              ["Started at", r.start],
+              ["Lowest", r.low],
+            ] as const
+          ).map(([label, value]) => (
+            <div key={label}>
+              <strong>{Math.round(value)}</strong>
+              <span>{label}</span>
+            </div>
+          ))}
+        </div>
         <RatingChart key={key} points={points} name={nameOf(key)} />
         <p className="fine">
           {r.rd > SETTLED_RD

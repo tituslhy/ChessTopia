@@ -3,12 +3,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { botById } from "./bots";
 import { isAbort } from "./engine";
 import { botMove, resetEngine } from "./engines";
-import { gradeOf, positions, type Grade } from "./review";
+import { openingOf, useOpenings } from "./openings";
+import { gradesOf, noteOf, positions, type Grade } from "./review";
 import { finishGame, flagVerdict, verdict } from "./results";
 import { play, playMove } from "./sound";
 import { getState, NO_HELP, setState, type LiveGame } from "./store";
 import { botThinkMs, lowMs } from "./time";
-import { flip, winChance, type Score } from "./uci";
 import { useInsights, useThreat } from "./useInsights";
 
 /** Everything that happens while a game against a bot is running. */
@@ -133,32 +133,36 @@ export function useGame(live: LiveGame, viewed: string) {
     help.evalBar || help.hints || help.coach || help.suggest || help.threats || help.engine;
   const insights = useInsights(
     [...(over ? [] : [fen]), ...(viewed === fen ? [] : [viewed])],
-    helping ? (help.engine ? 3 : 1) : 0,
+    helping ? (help.engine ? 3 : help.coach ? 2 : 1) : 0,
     true,
   );
   const canThreaten = help.threats && !over && turn === color && !game.isCheck();
   const threat = useThreat(canThreaten ? fen : null, insights[fen]?.score);
 
+  const openings = useOpenings(help.coach && !live.shuffle);
   /** How good each of your moves was, as far as it's been worked out. */
   const grades = useMemo((): (Grade | undefined)[] => {
     if (!help.coach) return [];
     const fens = positions({ startFen, moves });
-    const me = (s: Score) => winChance(color === "w" ? s : flip(s));
-    return moves.map((move, i) => {
-      if ((i % 2 === 0) !== (color === "w")) return;
+    const notes = moves.map((move, i) => {
       const before = insights[fens[i]];
-      const after = insights[fens[i + 1]];
-      if (!before || (!after && move !== before.best)) return;
-      const drop = after ? Math.max(0, me(before.score) - me(after.score)) : 0;
-      return gradeOf({ drop, best: before.best }, move);
+      // The last position of a finished game never gets looked at.
+      const after = insights[fens[i + 1]] ?? (move === before?.best ? before : undefined);
+      if (!before || !after) return;
+      const look = { ...before, second: before.lines[1]?.score };
+      return noteOf(look, move, after.score, i % 2 === 0 ? "w" : "b");
     });
-  }, [insights, moves, startFen, color, help.coach]);
+    const book = openings ? openingOf(openings, fens).plies : 0;
+    return gradesOf(fens, moves, notes, book).map((grade, i) =>
+      (i % 2 === 0) === (color === "w") ? grade : undefined,
+    );
+  }, [insights, moves, startFen, color, help.coach, openings]);
 
   /** The player's latest move, if it threw something away. */
   const slip = useMemo(() => {
     const ply = turn === color ? moves.length - 2 : moves.length - 1;
     const grade = grades[ply];
-    if (grade !== "mistake" && grade !== "blunder") return null;
+    if (grade !== "mistake" && grade !== "miss" && grade !== "blunder") return null;
     const before = positions({ startFen, moves: moves.slice(0, ply) }).at(-1)!;
     return {
       ply,

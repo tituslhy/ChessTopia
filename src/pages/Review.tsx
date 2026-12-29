@@ -2,35 +2,48 @@ import { newGame, squaresOf } from "../lib/rules";
 import { useEffect, useMemo, useState } from "react";
 import { EngineLines, EvalBar } from "../components/Analysis";
 import { Board, type Arrow } from "../components/Board";
-import { Icon, Toggle } from "../components/ui";
+import { Chips, Icon, Toggle } from "../components/ui";
 import { botById } from "../lib/bots";
 import { isAbort } from "../lib/engine";
 import { engineFor, resetEngine } from "../lib/engines";
 import { addCards } from "../lib/results";
 import {
   accuracy,
-  gradeOf,
-  GRADE_MARK,
+  finishedReview,
+  gameRating,
+  GRADES,
+  gradesOf,
   mistakesToCards,
   positions,
   reviewGame,
   scoreText,
   type Grade,
 } from "../lib/review";
+import { BotFace } from "../components/BotFace";
+import { GRADE_NAMES, GradeIcon } from "../components/Grade";
+import { openingOf, useOpenings } from "../lib/openings";
 import { go } from "../lib/router";
-import { setState, useStore, type GameRecord } from "../lib/store";
+import { ratingKey, setState, useStore, type GameRecord, type MoveNote } from "../lib/store";
 import { winChance } from "../lib/uci";
 import { useArrowKeys } from "../lib/useLookBack";
 import { useInsights } from "../lib/useInsights";
 import { MoveList, sanList } from "./Game";
 
 const SAY: Record<Grade, string> = {
+  brilliant: "Brilliant! You gave something up, and it works.",
+  great: "A great find. Nothing else came close.",
+  book: "A known opening move.",
   best: "The best move.",
+  excellent: "Excellent, nearly the best.",
   good: "A good move.",
   inaccuracy: "A little loose.",
   mistake: "A mistake.",
+  miss: "A miss. There was a slip to punish here.",
   blunder: "A blunder.",
 };
+/** Worth a dot on the graph and a tint on the board. */
+const NOTABLE = new Set<Grade>(["brilliant", "great", "mistake", "miss", "blunder"]);
+const SLIPS = new Set<Grade>(["mistake", "miss", "blunder"]);
 
 export function Review({ id }: { id: string }) {
   const game = useStore((s) => s.games.find((g) => g.id === id));
@@ -45,6 +58,7 @@ export function Review({ id }: { id: string }) {
 
 function ReviewGame({ game }: { game: GameRecord }) {
   const [ply, setPly] = useState(game.moves.length);
+  const [tab, setTab] = useState<"overview" | "moves">("overview");
   const [progress, setProgress] = useState(0);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -53,12 +67,17 @@ function ReviewGame({ game }: { game: GameRecord }) {
   const have = useStore((s) => s.puzzles.retry);
   const fens = useMemo(() => positions(game), [game]);
   const sans = useMemo(() => sanList(game.startFen, game.moves), [game]);
-  const notes = game.review;
+  const notes = finishedReview(game);
+  const openings = useOpenings(!game.shuffle);
+  const opening = useMemo(() => openings && openingOf(openings, fens), [openings, fens]);
+  const bot = botById(game.botId);
 
   useEffect(() => {
     if (notes || !game.moves.length) return;
     const abort = new AbortController();
-    reviewGame(engineFor("analysis"), game, (a, b) => setProgress(a / b), abort.signal)
+    const search = (fen: string, go: string, multipv: number) =>
+      engineFor("analysis").search(fen, go, { multipv, signal: abort.signal });
+    reviewGame(search, game, (a, b) => setProgress(a / b))
       .then((review) =>
         setState((s) => ({
           ...s,
@@ -73,16 +92,24 @@ function ReviewGame({ game }: { game: GameRecord }) {
     return () => abort.abort();
   }, [game.id, notes === undefined, attempt]);
 
-  useArrowKeys((by) => setPly((p) => Math.max(0, Math.min(game.moves.length, p + by))));
-
-  const grades = notes?.map((n, i) => gradeOf(n, game.moves[i]));
-  const mySide = game.color === "w" ? 0 : 1;
-  const mineAt = (from: number, dir: 1 | -1) => {
-    for (let i = from; grades && i >= 0 && i < grades.length; i += dir)
-      if (i % 2 === mySide && (grades[i] === "blunder" || grades[i] === "mistake")) return i + 1;
-    return null;
+  /** Going to a move is a wish to look at it, so show what there is to say. */
+  const visit = (n: number) => {
+    setPly(Math.max(0, Math.min(game.moves.length, n)));
+    setTab("moves");
   };
-  const nextSlip = mineAt(ply, 1);
+  useArrowKeys((by) => visit(ply + by));
+
+  const grades = useMemo(
+    () => notes && (gradesOf(fens, game.moves, notes, opening?.plies) as Grade[]),
+    [notes, fens, game.moves, opening],
+  );
+  const mySide = game.color === "w" ? 0 : 1;
+  /** The next move after this one that fits, starting over from the top if need be. */
+  const nextWhere = (fits: (grade: Grade, i: number) => boolean): number | null => {
+    const hits = (grades ?? []).flatMap((g, i) => (fits(g, i) ? [i + 1] : []));
+    return hits.find((n) => n > ply) ?? hits[0] ?? null;
+  };
+  const nextSlip = nextWhere((g, i) => i % 2 === mySide && SLIPS.has(g));
   const cards = notes ? mistakesToCards(game, notes, rating) : [];
   const allSaved =
     saved || (cards.length > 0 && cards.every((c) => have.some((h) => h.id === c.id)));
@@ -94,14 +121,13 @@ function ReviewGame({ game }: { game: GameRecord }) {
   const grade = grades?.[ply - 1];
   const last = game.moves[ply - 1];
   const better =
-    note && grade !== "best" && note.best ? newGame(fens[ply - 1]).move(note.best).san : null;
+    note && note.best && last !== note.best && note.drop >= 0.05
+      ? newGame(fens[ply - 1]).move(note.best).san
+      : null;
   const arrows: Arrow[] =
-    note && better && grade !== "good"
+    note && better
       ? [{ from: note.best.slice(0, 2), to: note.best.slice(2, 4), kind: "best" }]
       : [];
-  const mine = notes && accuracy(notes, mySide as 0 | 1);
-  const theirs = notes && accuracy(notes, (1 - mySide) as 0 | 1);
-  const count = (g: Grade) => grades?.filter((x, i) => i % 2 === mySide && x === g).length ?? 0;
 
   return (
     <div className="split">
@@ -114,27 +140,20 @@ function ReviewGame({ game }: { game: GameRecord }) {
             movable={null}
             lastMove={last ? squaresOf(last, sans[ply - 1]) : null}
             arrows={arrows}
-            marks={
-              last && grade && grade !== "good"
-                ? { [squaresOf(last, sans[ply - 1])[1]]: grade }
-                : {}
-            }
+            marks={last && grade ? { [squaresOf(last, sans[ply - 1])[1]]: grade } : {}}
           />
         </div>
         <div className="stepper">
-          <button aria-label="Start" onClick={() => setPly(0)}>
+          <button aria-label="Start" onClick={() => visit(0)}>
             <Icon name="first" />
           </button>
-          <button aria-label="Back one move" onClick={() => setPly(Math.max(0, ply - 1))}>
+          <button aria-label="Back one move" onClick={() => visit(ply - 1)}>
             <Icon name="back" />
           </button>
-          <button
-            aria-label="Forward one move"
-            onClick={() => setPly(Math.min(game.moves.length, ply + 1))}
-          >
+          <button aria-label="Forward one move" onClick={() => visit(ply + 1)}>
             <Icon name="next" />
           </button>
-          <button aria-label="End" onClick={() => setPly(game.moves.length)}>
+          <button aria-label="End" onClick={() => visit(game.moves.length)}>
             <Icon name="last" />
           </button>
         </div>
@@ -143,11 +162,12 @@ function ReviewGame({ game }: { game: GameRecord }) {
         <section className="panel">
           <h1>
             {game.result === "win" ? "Win" : game.result === "loss" ? "Loss" : "Draw"} against{" "}
-            {botById(game.botId).name}
+            {bot.name}
           </h1>
+          {opening?.name && <p className="fine">{opening.name}</p>}
           {!notes && !failed && (
             <div className="goal">
-              <span>Stockfish is going through your moves</span>
+              <span>Stockfish is going through the moves</span>
               <progress value={progress} max={1} aria-label="Review progress" />
             </div>
           )}
@@ -159,42 +179,53 @@ function ReviewGame({ game }: { game: GameRecord }) {
               </button>
             </div>
           )}
-          {notes && (
-            <div className="stats">
-              <div>
-                <strong>{mine?.toFixed(0) ?? "–"}%</strong>
-                <span>Your accuracy</span>
-              </div>
-              <div>
-                <strong>{theirs?.toFixed(0) ?? "–"}%</strong>
-                <span>{botById(game.botId).name}</span>
-              </div>
-              <div>
-                <strong>
-                  {count("blunder")} / {count("mistake")}
-                </strong>
-                <span>Blunders / mistakes</span>
-              </div>
-            </div>
+          {notes && grades && (
+            <>
+              {notes.length > 1 && (
+                <EvalGraph
+                  values={notes.map((n) => winChance(n.score))}
+                  grades={grades}
+                  at={ply}
+                  onPick={visit}
+                />
+              )}
+              <Chips<"overview" | "moves">
+                label="Review"
+                value={tab}
+                onChange={setTab}
+                options={[
+                  { id: "overview", name: "Overview" },
+                  { id: "moves", name: "Move by move" },
+                ]}
+              />
+              {tab === "overview" && (
+                <Overview
+                  game={game}
+                  notes={notes}
+                  grades={grades}
+                  onFind={(g, side) => visit(nextWhere((x, i) => x === g && i % 2 === side)!)}
+                />
+              )}
+            </>
           )}
-          {notes && notes.length > 1 && (
-            <EvalGraph values={notes.map((n) => winChance(n.score))} at={ply} onPick={setPly} />
-          )}
-          {note && (
-            <p className={`say ${grade}`}>
-              <strong>
-                {sans[ply - 1]}
-                {GRADE_MARK[grade!]}
-              </strong>{" "}
-              {SAY[grade!]} {better && grade !== "good" && <>{better} was better.</>}{" "}
-              <span>{scoreText(note.score)}</span>
+          {tab === "moves" && note && grade && (
+            <p className="say">
+              <GradeIcon grade={grade} />
+              <span>
+                <strong>{sans[ply - 1]}</strong> {SAY[grade]} {better && <>{better} was better.</>}
+              </span>
+              <b>{scoreText(note.score)}</b>
             </p>
           )}
           {notes && (
             <div className="row">
-              {(count("blunder") > 0 || count("mistake") > 0) && (
-                <button className="primary" onClick={() => setPly(nextSlip ?? mineAt(0, 1)!)}>
-                  {nextSlip ? "Next mistake" : "Back to the first mistake"}
+              {nextSlip !== null && (
+                <button className="primary" onClick={() => visit(nextSlip)}>
+                  {tab === "overview"
+                    ? "Show my mistakes"
+                    : nextSlip > ply
+                      ? "Next mistake"
+                      : "Back to the first mistake"}
                 </button>
               )}
               {cards.length > 0 && (
@@ -210,21 +241,20 @@ function ReviewGame({ game }: { game: GameRecord }) {
               )}
             </div>
           )}
-          {notes && linesOn && !ended && <EngineLines fen={fens[ply]} insight={insight} />}
-          <MoveList
-            sans={sans}
-            at={ply}
-            onPick={setPly}
-            marks={grades?.map((g) => ({ text: GRADE_MARK[g], grade: g }))}
-          />
-          <Toggle
-            label="Engine lines"
-            hint="Stockfish's top three from any position"
-            on={linesOn}
-            onChange={(engineLines) =>
-              setState((s) => ({ ...s, settings: { ...s.settings, engineLines } }))
-            }
-          />
+          {(tab === "moves" || !notes) && (
+            <>
+              {notes && linesOn && !ended && <EngineLines fen={fens[ply]} insight={insight} />}
+              <MoveList sans={sans} at={ply} onPick={visit} marks={grades} />
+              <Toggle
+                label="Engine lines"
+                hint="Stockfish's top three from any position"
+                on={linesOn}
+                onChange={(engineLines) =>
+                  setState((s) => ({ ...s, settings: { ...s.settings, engineLines } }))
+                }
+              />
+            </>
+          )}
           <button className="quiet" onClick={() => go("play")}>
             Play again
           </button>
@@ -234,13 +264,121 @@ function ReviewGame({ game }: { game: GameRecord }) {
   );
 }
 
+/** Both players side by side: accuracy, how many of each kind of move, and the level they played at. */
+function Overview({
+  game,
+  notes,
+  grades,
+  onFind,
+}: {
+  game: GameRecord;
+  notes: MoveNote[];
+  grades: Grade[];
+  onFind: (grade: Grade, side: 0 | 1) => void;
+}) {
+  const bot = botById(game.botId);
+  const mine = game.color === "w" ? 0 : 1;
+  const usual = useStore((s) => s.ratings[ratingKey(game)].r);
+  const helped = !game.rated && Object.values(game.assists).some(Boolean);
+  const sides = [
+    {
+      side: mine as 0 | 1,
+      name: "You",
+      rating: helped ? null : gameRating(notes, mine, game.ratingAfter ?? usual),
+    },
+    {
+      side: (1 - mine) as 0 | 1,
+      name: bot.name,
+      rating: gameRating(notes, (1 - mine) as 0 | 1, game.botRating),
+    },
+  ];
+  const [me, them] = sides;
+  const count = (g: Grade, side: number) =>
+    grades.filter((x, i) => x === g && i % 2 === side).length;
+  const cell = (g: Grade, s: (typeof sides)[number]) => {
+    const n = count(g, s.side);
+    return (
+      <td>
+        {n ? (
+          <button
+            onClick={() => onFind(g, s.side)}
+            aria-label={`${s.name}: ${n} ${GRADE_NAMES[g]}. Show the next one`}
+          >
+            {n}
+          </button>
+        ) : (
+          <span className="none">0</span>
+        )}
+      </td>
+    );
+  };
+  return (
+    <>
+      <table className="overview">
+        <thead>
+          <tr>
+            <td />
+            <th scope="col">You</th>
+            <td />
+            <th scope="col">
+              <BotFace bot={bot} size={40} />
+              {bot.name}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr className="score">
+            <th scope="row">Accuracy</th>
+            <td>
+              <b>{accuracy(notes, me.side)?.toFixed(1) ?? "–"}</b>
+            </td>
+            <td />
+            <td>
+              <b>{accuracy(notes, them.side)?.toFixed(1) ?? "–"}</b>
+            </td>
+          </tr>
+          {GRADES.filter((g) => g !== "book" || !game.shuffle).map((g) => (
+            <tr key={g}>
+              <th scope="row">{GRADE_NAMES[g]}</th>
+              {cell(g, me)}
+              <td>
+                <GradeIcon grade={g} />
+              </td>
+              {cell(g, them)}
+            </tr>
+          ))}
+          <tr className="score">
+            <th scope="row">Game rating</th>
+            <td>
+              <b>{me.rating ?? "–"}</b>
+            </td>
+            <td />
+            <td>
+              <b>{them.rating ?? "–"}</b>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <p className="fine">
+        {helped
+          ? "You had helpers on, so there's no game rating for you."
+          : sides.some((s) => s.rating === null)
+            ? "A game rating needs at least 10 moves each."
+            : "Game rating is a rough guess at the level you each played at, from the accuracy and your usual ratings. It doesn't change your rating."}
+      </p>
+    </>
+  );
+}
+
 /** Winning chances for White after every move. */
 function EvalGraph({
   values,
+  grades,
   at,
   onPick,
 }: {
   values: number[];
+  grades: Grade[];
   at: number;
   onPick: (ply: number) => void;
 }) {
@@ -266,6 +404,16 @@ function EvalGraph({
         <line x1="0" x2="300" y1="30" y2="30" className="mid" />
         {at > 0 && <line x1={x(at - 1)} x2={x(at - 1)} y1="0" y2="60" className="now" />}
       </svg>
+      {grades.map(
+        (g, i) =>
+          NOTABLE.has(g) && (
+            <i
+              key={i}
+              className={`g-${g}`}
+              style={{ left: `${x(i) / 3}%`, top: `${(y(values[i]) / 60) * 76}px` }}
+            />
+          ),
+      )}
       <figcaption>White's chances. Tap to jump.</figcaption>
     </figure>
   );

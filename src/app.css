@@ -457,18 +457,50 @@ progress::-moz-progress-bar {
     transparent 74%
   );
 }
-.sq.mark-bad {
+.sq.mark-wrong {
   background: rgb(222 46 46 / 0.62);
 }
-.sq.mark-blunder,
-.sq.mark-mistake {
-  background: rgb(222 46 46 / 0.5);
-}
-.sq.mark-inaccuracy {
-  background: rgb(232 160 30 / 0.5);
-}
-.sq.mark-good {
+.sq.mark-right {
   background: rgb(50 185 100 / 0.66);
+}
+.g-brilliant {
+  --grade: #0f9f92;
+}
+.g-great {
+  --grade: #4a7dc9;
+}
+.g-book {
+  --grade: #9a6f49;
+}
+.g-best {
+  --grade: #2e8b45;
+}
+.g-excellent {
+  --grade: #4f8f3a;
+}
+.g-good {
+  --grade: #5f8a62;
+}
+.g-inaccuracy {
+  --grade: #b98300;
+}
+.g-mistake {
+  --grade: #d56a14;
+}
+.g-miss {
+  --grade: #d9534a;
+}
+.g-blunder {
+  --grade: #c4211b;
+}
+/* Only moves worth stopping at tint their square. */
+.sq.g-brilliant,
+.sq.g-great,
+.sq.g-inaccuracy,
+.sq.g-mistake,
+.sq.g-miss,
+.sq.g-blunder {
+  background: color-mix(in srgb, var(--grade), transparent 42%);
 }
 .sq.stamp {
   z-index: 4;
@@ -482,27 +514,37 @@ progress::-moz-progress-bar {
   filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.45));
   animation: pop 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.2);
 }
-.stamp circle {
-  fill: #d92d20;
+.stamp.right .glyph {
+  --grade: #2e8b45;
 }
-.stamp text {
+.stamp.wrong .glyph {
+  --grade: #d92d20;
+}
+.glyph circle {
+  fill: var(--grade);
+}
+.glyph path {
   fill: #fff;
-  font: 800 13px var(--body);
-  text-anchor: middle;
 }
-.stamp.inaccuracy circle {
-  fill: #b26a00;
-}
-.stamp.best circle,
-.stamp.good circle {
-  fill: #2e8b45;
-}
-.stamp path {
+.glyph .line {
   fill: none;
   stroke: #fff;
   stroke-width: 3;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+.glyph.g-book .line {
+  stroke-width: 1.8;
+}
+.glyph text {
+  fill: #fff;
+  font: 800 14px var(--body);
+  text-anchor: middle;
+}
+.grade-icon {
+  flex: none;
+  width: 22px;
+  height: 22px;
 }
 .sq.dot::after {
   content: "";
@@ -1030,12 +1072,70 @@ progress::-moz-progress-bar {
   background: var(--ink);
   color: var(--bg);
 }
-.moves .blunder:not([aria-current]),
-.moves .mistake:not([aria-current]) {
-  color: var(--bad);
+.moves button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
-.moves .inaccuracy:not([aria-current]) {
-  color: var(--accent);
+.moves .grade-icon {
+  width: 17px;
+  height: 17px;
+}
+.overview {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.overview th,
+.overview td {
+  height: 34px;
+  padding: 0 4px;
+  text-align: center;
+}
+.overview th[scope="row"] {
+  width: 38%;
+  padding-left: 0;
+  text-align: left;
+  font-weight: 550;
+}
+.overview thead th {
+  padding-bottom: 8px;
+  vertical-align: bottom;
+  font-size: 0.925rem;
+}
+.overview thead .face,
+.overview thead svg {
+  display: block;
+  margin: 0 auto 4px;
+}
+.overview td button {
+  min-width: 44px;
+  min-height: 34px;
+  border-radius: 8px;
+  font-weight: 700;
+}
+.overview td button:hover {
+  background: var(--raised);
+}
+.overview .none {
+  color: var(--soft);
+  opacity: 0.7;
+}
+.overview .grade-icon {
+  display: block;
+  margin: 0 auto;
+}
+.overview .score td,
+.overview .score th {
+  height: 52px;
+}
+.overview .score b {
+  display: inline-block;
+  min-width: 64px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: var(--raised);
+  font: 750 1.1rem var(--display);
 }
 .lines {
   display: grid;
@@ -1170,6 +1270,10 @@ progress::-moz-progress-bar {
 .verdict > p:not(.big-rating) {
   color: var(--soft);
 }
+.verdict > p.peak {
+  color: var(--accent);
+  font-weight: 600;
+}
 .verdict .big {
   width: 100%;
 }
@@ -1274,6 +1378,9 @@ progress::-moz-progress-bar {
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
 }
+.stats.four {
+  grid-template-columns: repeat(4, 1fr);
+}
 .stats > div {
   display: grid;
   align-content: start;
@@ -1369,13 +1476,31 @@ progress::-moz-progress-bar {
   border-radius: 11px;
   background: var(--surface);
 }
+.say {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
 .say span {
+  flex: 1;
+}
+.say b {
+  font-weight: 550;
   color: var(--soft);
   font-variant-numeric: tabular-nums;
 }
-.say.blunder strong,
-.say.mistake strong {
-  color: var(--bad);
+.evalgraph {
+  position: relative;
+}
+.evalgraph i {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  margin: -4.5px;
+  border-radius: 50%;
+  background: var(--grade);
+  box-shadow: 0 0 0 1.5px #fff;
+  pointer-events: none;
 }
 .evalgraph svg {
   display: block;

@@ -35,6 +35,8 @@ export interface MoveNote {
   best: string;
   /** White's point of view, after the move. */
   score: Score;
+  /** How much worse the second-best move was, in win-chance. Null if there was no other move. */
+  gap?: number | null;
 }
 
 export interface GameRecord extends GameSetup {
@@ -85,10 +87,19 @@ export interface Settings {
   dailyGoal: number;
 }
 
+export interface RatingEntry extends Rating {
+  at: number;
+  games: number;
+  /** Where it began, and the highest and lowest it has been, that beginning included. */
+  start: number;
+  peak: number;
+  low: number;
+}
+
 export interface State {
   v: 1;
   welcomed: boolean;
-  ratings: Record<RatingKey, Rating & { at: number; games: number }>;
+  ratings: Record<RatingKey, RatingEntry>;
   history: { t: number; key: RatingKey; r: number }[];
   games: GameRecord[];
   live: LiveGame | null;
@@ -136,7 +147,12 @@ export const RATING_NAMES: Record<RatingKey, string> = {
 };
 
 export function initialState(start = 1000, rd = 350): State {
-  const entry = () => ({ ...newRating(start, rd), at: Date.now(), games: 0 });
+  const entry = (): RatingEntry => ({
+    ...newRating(start, rd),
+    at: Date.now(),
+    games: 0,
+    ...{ start, peak: start, low: start },
+  });
   return {
     v: 1,
     welcomed: false,
@@ -185,6 +201,26 @@ export function initialState(start = 1000, rd = 350): State {
   };
 }
 
+/** Work out the start, peak and low of a rating saved before they were kept. */
+function withRange(raw: Partial<State>, key: RatingKey, entry: RatingEntry): RatingEntry {
+  if (entry.start !== undefined) return entry;
+  const past = (raw.history ?? []).filter((h) => h.key === key).map((h) => h.r);
+  const first = raw.games!.findLast(
+    (g) => g.rated && g.ratingAfter !== undefined && ratingKey(g) === key,
+  );
+  // Every rating began at the level picked on day one, so one that's never been used still shows it.
+  const unused = Object.values(raw.ratings ?? {}).find((r) => r.games === 0);
+  const start = Math.round(
+    entry.games === 0
+      ? entry.r
+      : first && first.ratingAfter === past[0]
+        ? first.ratingAfter! - first.delta!
+        : (unused?.r ?? past[0] ?? entry.r),
+  );
+  const all = [start, ...past, Math.round(entry.r)];
+  return { ...entry, start, peak: Math.max(...all), low: Math.min(...all) };
+}
+
 /** Fill in anything an older or partial save is missing, and refuse things that aren't saves. */
 export function readSave(text: string | null): State | null {
   if (!text) return null;
@@ -196,10 +232,13 @@ export function readSave(text: string | null): State | null {
     const base = initialState(Math.round(near), 250);
     const assists = (a?: Partial<Assists>) => ({ ...NO_HELP, ...a });
     const setup = { ...base.lastSetup, ...raw.lastSetup };
+    const ratings = { ...base.ratings, ...raw.ratings };
+    for (const key of Object.keys(ratings) as RatingKey[])
+      ratings[key] = withRange(raw, key, ratings[key]);
     return {
       ...base,
       ...raw,
-      ratings: { ...base.ratings, ...raw.ratings },
+      ratings,
       puzzles: { ...base.puzzles, ...raw.puzzles },
       settings: { ...base.settings, ...raw.settings },
       style: { ...base.style, ...raw.style },

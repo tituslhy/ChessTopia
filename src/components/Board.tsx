@@ -1,12 +1,14 @@
 import { is960, newGame } from "../lib/rules";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import type { Grade } from "../lib/review";
 import { boardTheme, type Style } from "../lib/themes";
 import { useStore } from "../lib/store";
+import { GradeGlyph } from "./Grade";
 import { Piece, type PieceType } from "./Piece";
 
 export type Arrow = { from: string; to: string; kind: "hint" | "best" | "threat" | "mine" };
-export type Mark = "good" | "bad" | "best" | "inaccuracy" | "mistake" | "blunder";
-const STAMP: Partial<Record<Mark, string>> = { inaccuracy: "?!", mistake: "?", blunder: "??" };
+/** What to pin on a square: a right or wrong answer, or how good a move was. */
+export type Mark = "right" | "wrong" | Grade;
 
 /** A right-click, or Ctrl+click, which is the same thing on a Mac. */
 export const isRightClick = (e: { button: number; ctrlKey: boolean }) =>
@@ -360,7 +362,11 @@ export function Board({
         {selected && <i className="sq sel" style={at(selected)} />}
         {checked && <i className="sq check" style={at(checked)} />}
         {Object.entries(marks).map(([sq, kind]) => (
-          <i key={`m${sq}`} className={`sq mark-${kind}`} style={at(sq)} />
+          <i
+            key={`m${sq}`}
+            className={`sq ${kind === "right" || kind === "wrong" ? "mark" : "g"}-${kind}`}
+            style={at(sq)}
+          />
         ))}
         {settings.coordinates &&
           Array.from({ length: 8 }, (_, i) => (
@@ -401,14 +407,8 @@ export function Board({
         {Object.entries(marks).map(([sq, kind]) => (
           <i key={`b${sq}`} className={`sq stamp ${kind}`} style={at(sq)}>
             <svg viewBox="0 0 24 24" aria-hidden="true">
-              <circle cx="12" cy="12" r="11" />
-              {STAMP[kind] ? (
-                <text x="12" y="17">
-                  {STAMP[kind]}
-                </text>
-              ) : (
-                <path d={kind === "bad" ? "M8 8l8 8M16 8l-8 8" : "M7 12.5l3.500 3.500L17 9"} />
-              )}
+              {/* An answer looks like the move grade with the same tick or cross. */}
+              <GradeGlyph grade={kind === "right" ? "good" : kind === "wrong" ? "miss" : kind} />
             </svg>
           </i>
         ))}

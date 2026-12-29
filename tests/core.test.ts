@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { Chess } from "chess.js";
 import { describe, expect, it } from "vitest";
 import { appeal, BOTS, botById, chooseMove, openingMove, think, TIERS } from "../src/lib/bots";
@@ -16,7 +17,17 @@ import {
   reviewCard,
   verdict,
 } from "../src/lib/results";
-import { accuracy, gradeOf, mistakesToCards } from "../src/lib/review";
+import {
+  accuracy,
+  finishedReview,
+  gameRating,
+  gradesOf,
+  isSacrifice,
+  mistakesToCards,
+  noteOf,
+  positions,
+} from "../src/lib/review";
+import { openingOf, type Openings } from "../src/lib/openings";
 import {
   initialState,
   NO_HELP,
@@ -272,20 +283,94 @@ describe("engine output and review", () => {
     expect(toCp({ type: "mate", value: 1 })).toBeGreaterThan(toCp({ type: "mate", value: 5 }));
     expect(winChance({ type: "cp", value: 0 })).toBe(0.5);
   });
-  it("grades moves and turns my blunders into puzzles", () => {
+  it("turns my blunders into puzzles", () => {
     const note = (drop: number, best: string) => ({
       drop,
       best,
       score: { type: "cp" as const, value: 0 },
     });
-    expect(gradeOf(note(0.2, "x"), "y")).toBe("blunder");
-    expect(gradeOf(note(0.2, "x"), "x")).toBe("best");
     const game = { id: "g", color: "b", moves: ["f2f3", "a7a6", "g2g4", "a6a5"] } as GameRecord;
     const notes = [note(0.3, "e2e4"), note(0, "a7a6"), note(0.4, "e2e4"), note(0.5, "e7e5")];
     const cards = mistakesToCards(game, notes, 1100);
     expect(cards).toHaveLength(1);
     expect(cards[0].moves).toEqual(["g2g4", "e7e5"]);
     expect(accuracy(notes, 1)!).toBeLessThan(100);
+  });
+});
+
+describe("move grades", () => {
+  const cp = (value: number) => ({ type: "cp" as const, value });
+  const play = (sans: string) => {
+    const g = newGame();
+    return sans.split(" ").map((san) => g.move(san).lan);
+  };
+  /** Grade the last move, given the engine's best, its score, the runner-up's, and the score after. */
+  const last = (sans: string, best: string, had: number, second: number, after: number) => {
+    const moves = play(sans);
+    const i = moves.length - 1;
+    const notes = moves.map((m, n) => {
+      if (n < i) return undefined;
+      const mover = n % 2 ? "b" : "w";
+      return noteOf({ score: cp(had), best, second: cp(second) }, m, cp(after), mover);
+    });
+    return gradesOf(positions({ moves }), moves, notes)[i];
+  };
+  const legal = "e4 e5 Nf3 d6 Bc4 Bg4 Nc3 g6 Nxe5";
+
+  it("calls a sound queen sacrifice brilliant, and an unsound one a blunder", () => {
+    expect(last(legal, "f3e5", 250, 60, 250)).toBe("brilliant");
+    expect(last(legal, "d2d4", 60, 40, -600)).toBe("blunder");
+  });
+  it("doesn't call it brilliant when everything wins, or when it's an even trade", () => {
+    expect(last(legal, "f3e5", 1500, 1200, 1500)).toBe("best");
+    const trade = "e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Nxd4";
+    const moves = play(trade);
+    expect(isSacrifice(positions({ moves })[7], moves[7])).toBe(false);
+  });
+  it("calls the only good move great, unless it just takes back", () => {
+    expect(last("e4 e5 Nf3 Nc6 Bb5", "f1b5", 50, -200, 50)).toBe("great");
+    expect(last("e4 e5 Nf3 Nc6 d4 exd4 Nxd4", "f3d4", 50, -200, 50)).toBe("best");
+  });
+  it("goes down the scale as a move gives more away", () => {
+    const grade = (after: number) => last("e4 e5 Nf3 Nc6 Bc4", "f1b5", 50, 40, after);
+    expect([50, 40, 20, -20, -80, -150].map(grade)).toEqual([
+      "best",
+      "excellent",
+      "good",
+      "inaccuracy",
+      "mistake",
+      "blunder",
+    ]);
+  });
+  it("calls it a miss when a gift is handed straight back", () => {
+    const moves = play("e4 e5 Nf3 f6 a3");
+    const notes = [
+      ...[undefined, undefined, undefined],
+      noteOf({ score: cp(30), best: "b8c6" }, moves[3], cp(300), "b"),
+      noteOf({ score: cp(300), best: "f3e5" }, moves[4], cp(30), "w"),
+    ];
+    expect(gradesOf(positions({ moves }), moves, notes).at(-1)).toBe("miss");
+  });
+  it("knows opening moves by name", () => {
+    const table: Openings = JSON.parse(readFileSync("public/openings.json", "utf8"));
+    const fens = positions({ moves: play("e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 h4 h5") });
+    const { plies, name } = openingOf(table, fens);
+    expect(name).toBe("Sicilian Defense: Najdorf Variation");
+    expect(plies).toBeGreaterThanOrEqual(10);
+    expect(plies).toBeLessThan(12);
+  });
+  it("guesses a higher level for a more accurate game, starting from the usual one", () => {
+    const game = (drop: number) =>
+      Array.from({ length: 60 }, () => ({ drop, best: "", score: cp(0), gap: 0 }));
+    const [good, bad] = [game(0.005), game(0.08)].map((n) => gameRating(n, 0, 1500)!);
+    expect(good).toBeGreaterThan(1500);
+    expect(bad).toBeLessThan(1500);
+    expect(gameRating(game(0.02), 0, 2200)!).toBeGreaterThan(gameRating(game(0.02), 0, 1200)!);
+    expect(gameRating(game(0.02).slice(0, 12), 0, 1500)).toBeNull();
+  });
+  it("redoes reviews saved before these grades existed", () => {
+    const old = { review: [{ drop: 0, best: "e2e4", score: cp(0) }] } as GameRecord;
+    expect(finishedReview(old)).toBeUndefined();
   });
 });
 
@@ -399,6 +484,32 @@ describe("banter", () => {
     expect(momentOf({ san: "Nxe5+", captured: "q" }, false)).toBe("loses");
     expect(momentOf({ san: "Qh5+" }, false)).toBe("checked");
     expect(momentOf({ san: "exd5", captured: "p" }, true)).toBe("idle");
+  });
+});
+
+describe("rating highs and lows", () => {
+  it("remembers the start, the peak and the low", () => {
+    let s = initialState(1800);
+    for (const result of ["win", "win", "loss", "loss", "loss", "loss"] as const)
+      s = finishGame(s, live(), result, "Checkmate");
+    const seen = s.history.map((h) => h.r);
+    const { start, peak, low } = s.ratings.blitz;
+    expect(start).toBe(1800);
+    expect(peak).toBe(Math.max(...seen));
+    expect(low).toBe(Math.min(...seen));
+    expect(low).toBeLessThan(1800);
+  });
+  it("works them out for a save that never kept them", () => {
+    let s = initialState(1400);
+    for (const result of ["win", "loss", "loss", "loss"] as const)
+      s = finishGame(s, live(), result, "Checkmate");
+    const old = JSON.parse(JSON.stringify(s));
+    for (const r of Object.values<Record<string, unknown>>(old.ratings)) {
+      delete r.start;
+      delete r.peak;
+      delete r.low;
+    }
+    expect(readSave(JSON.stringify(old))!.ratings).toEqual(s.ratings);
   });
 });
 

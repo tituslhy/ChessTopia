@@ -25,9 +25,9 @@ export function PuzzleBoard({
   const mark = browsing
     ? null
     : s.wrong
-      ? "bad"
+      ? "wrong"
       : s.phase === "solved" || s.phase === "reply"
-        ? "good"
+        ? "right"
         : null;
   // Touching the board gets you back to where you can move.
   const home = s.wrong ? s.retry : browsing ? () => goTo(s.played.length) : undefined;

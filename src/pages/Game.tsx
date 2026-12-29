@@ -6,9 +6,10 @@ import { BotFace } from "../components/BotFace";
 import { Piece, type PieceType } from "../components/Piece";
 import { Delta, Icon } from "../components/ui";
 import { botById } from "../lib/bots";
+import { GradeIcon } from "../components/Grade";
 import { ChatToggle, Helpers } from "../components/Helpers";
 import { canResume, resumeGame } from "../lib/results";
-import { GRADE_MARK, positions } from "../lib/review";
+import { positions, type Grade } from "../lib/review";
 import { go } from "../lib/router";
 import {
   RATING_NAMES,
@@ -101,6 +102,9 @@ function Seat({
   );
 }
 
+/** Ordinary moves go without a badge in the list, or it would be nothing but badges. */
+const PLAIN = new Set<Grade>(["book", "excellent", "good"]);
+
 export function MoveList({
   sans,
   marks,
@@ -108,7 +112,7 @@ export function MoveList({
   onPick,
 }: {
   sans: string[];
-  marks?: ({ text: string; grade: string } | undefined)[];
+  marks?: (Grade | undefined)[];
   at: number;
   onPick?: (ply: number) => void;
 }) {
@@ -127,12 +131,15 @@ export function MoveList({
           {i % 2 === 0 && <span>{i / 2 + 1}</span>}
           <button
             aria-current={at === i + 1 ? "step" : undefined}
-            className={marks?.[i]?.grade}
-            onClick={() => onPick?.(i + 1)}
+            onClick={(e) => {
+              // After a click, the arrow keys would otherwise leave a focus ring behind here.
+              if (e.detail) e.currentTarget.blur();
+              onPick?.(i + 1);
+            }}
             disabled={!onPick}
           >
             {san}
-            {marks?.[i]?.text}
+            {marks?.[i] && !PLAIN.has(marks[i]) && <GradeIcon grade={marks[i]} label />}
           </button>
         </li>
       ))}
@@ -190,7 +197,7 @@ export function GameScreen({ live }: { live: LiveGame }) {
   const mine = (ply % 2 === 0) === (live.color === "w") ? ply - 2 : ply - 1;
   const grade = g.grades[mine];
   const marks: Record<string, Mark> =
-    grade && grade !== "good" && (mine === ply - 1 || reached(mine)[1] !== reached(ply - 1)[1])
+    grade && (mine === ply - 1 || reached(mine)[1] !== reached(ply - 1)[1])
       ? { [reached(mine)[1]]: grade }
       : {};
   const setHelp = (key: keyof Assists, on: boolean) =>
@@ -293,15 +300,7 @@ export function GameScreen({ live }: { live: LiveGame }) {
                 : `${g.bot.name} is thinking`}
           </p>
           {assists?.engine && <EngineLines fen={fens[ply]} insight={insight} />}
-          <MoveList
-            sans={sans}
-            at={ply}
-            onPick={goTo}
-            marks={sans.map((_, i) => {
-              const grade = g.grades[i];
-              return grade && { text: GRADE_MARK[grade], grade };
-            })}
-          />
+          <MoveList sans={sans} at={ply} onPick={goTo} marks={g.grades} />
           <div className="controls">
             <a className="quiet leave" href="#/today">
               <Icon name="today" /> Home
@@ -360,6 +359,8 @@ export function GameOver({ game, onClose }: { game: GameRecord; onClose: () => v
   const sans = useMemo(() => sanList(game.startFen, game.moves), [game]);
   const last = game.moves.at(-1);
   const chat = useStore((s) => s.settings.chat);
+  const peak = useStore((s) => s.ratings[ratingKey(game)].peak);
+  const isPeak = game.delta !== undefined && game.delta > 0 && game.ratingAfter === peak;
   const line = lineFor(bot, SAYS[game.result], new Set(), () => 0);
   return (
     <div className="split">
@@ -382,6 +383,9 @@ export function GameOver({ game, onClose }: { game: GameRecord; onClose: () => v
               {game.ratingAfter} <Delta n={game.delta} />
               <small>{RATING_NAMES[ratingKey(game)]} rating</small>
             </p>
+          )}
+          {isPeak && (
+            <p className="peak">Your highest {RATING_NAMES[ratingKey(game)]} rating yet</p>
           )}
           <button className="primary big" onClick={() => go(`review/${game.id}`)}>
             Find my mistakes

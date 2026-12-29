@@ -1,26 +1,108 @@
 import { newGame } from "./rules";
 import { flip, winChance, type Score } from "./uci";
-import type { Engine } from "./engine";
+import type { Chess } from "chess.js";
 import type { GameRecord, MoveNote, RetryCard } from "./store";
 
-export type Grade = "best" | "good" | "inaccuracy" | "mistake" | "blunder";
+/** Best to worst, more or less. The same kinds chess.com uses, minus "tricky". */
+export const GRADES = [
+  "brilliant",
+  "great",
+  "book",
+  "best",
+  "excellent",
+  "good",
+  "inaccuracy",
+  "mistake",
+  "miss",
+  "blunder",
+] as const;
+export type Grade = (typeof GRADES)[number];
 
-/** Lichess's thresholds, on how much winning chance a move gave away. */
-export function gradeOf(note: Pick<MoveNote, "drop" | "best">, played: string): Grade {
-  if (played === note.best || note.drop < 0.005) return "best";
-  if (note.drop >= 0.15) return "blunder";
-  if (note.drop >= 0.1) return "mistake";
-  if (note.drop >= 0.05) return "inaccuracy";
-  return "good";
+const VALUE: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
+
+/** What the side to move wins on a square if both keep taking with their cheapest piece. */
+function exchange(g: Chess, square: string): number {
+  const cheapest = g
+    .moves({ verbose: true })
+    .filter((m) => m.captured && m.to === square)
+    .sort((a, b) => VALUE[a.piece] - VALUE[b.piece])[0];
+  if (!cheapest) return 0;
+  g.move(cheapest.lan);
+  const won = VALUE[cheapest.captured!] - exchange(g, square);
+  g.undo();
+  return Math.max(0, won);
 }
 
-export const GRADE_MARK: Record<Grade, string> = {
-  best: "",
-  good: "",
-  inaccuracy: "?!",
-  mistake: "?",
-  blunder: "??",
-};
+/** The most the side to move could win by taking a piece. Pawns don't count. */
+function onOffer(g: Chess): number {
+  const targets = g.moves({ verbose: true }).filter((m) => m.captured && m.captured !== "p");
+  return Math.max(0, ...[...new Set(targets.map((m) => m.to))].map((sq) => exchange(g, sq)));
+}
+
+/** Did this move put a piece, or a rook for a lesser piece, up for grabs on purpose? */
+export function isSacrifice(fen: string, move: string): boolean {
+  const g = newGame(fen);
+  const inCheck = g.isCheck();
+  const made = g.move(move);
+  const offered = onOffer(g) - (made.captured ? VALUE[made.captured] : 0);
+  if (offered < 2) return false;
+  // Something may have been lost anyway, and this move only saved the rest of it.
+  if (inCheck) return false;
+  const fields = fen.split(" ");
+  fields[1] = fields[1] === "w" ? "b" : "w";
+  fields[3] = "-";
+  const passed = newGame(fields.join(" "));
+  const attacked = passed.moves({ verbose: true }).some((m) => m.to === made.from && m.captured);
+  return !(attacked && onOffer(passed) >= offered);
+}
+
+/** Taking back, or taking something for free, is right but not hard to find. */
+function isObvious(fen: string, move: string, previous?: string): boolean {
+  const g = newGame(fen);
+  const made = g.move(move);
+  if (!made.captured) return g.moves().length === 0;
+  if (previous?.slice(2, 4) === made.to) return true;
+  g.undo();
+  return exchange(g, made.to) > 0;
+}
+
+/**
+ * Name every move that has been worked out. The cut-offs for inaccuracy, mistake
+ * and blunder are Lichess's, on how much winning chance a move gave away. The
+ * rest follow chess.com's descriptions.
+ */
+export function gradesOf(
+  fens: string[],
+  moves: string[],
+  notes: (MoveNote | undefined)[],
+  bookPlies = 0,
+): (Grade | undefined)[] {
+  return notes.map((note, i) => {
+    if (!note) return;
+    const { drop, best } = note;
+    if (i < bookPlies && drop < 0.1) return "book";
+    const mover = fens[i].split(" ")[1];
+    const chance = (n: MoveNote) => winChance(mover === "w" ? n.score : flip(n.score));
+    const after = chance(note);
+    if (drop >= 0.1) {
+      // The other side slipped, and this handed it straight back without falling behind.
+      const theirs = notes[i - 1];
+      const earlier = theirs && chance(theirs) - theirs.drop;
+      if (theirs && theirs.drop >= 0.1 && after >= earlier! - 0.05) return "miss";
+      return drop >= 0.15 ? "blunder" : "mistake";
+    }
+    if (drop >= 0.05) return "inaccuracy";
+    if (drop >= 0.02) return "good";
+    const isBest = moves[i] === best || drop < 0.005;
+    if (note.gap != null) {
+      const without = after + drop - note.gap;
+      if (after >= 0.5 && without < 0.9 && isSacrifice(fens[i], moves[i])) return "brilliant";
+      if (moves[i] === best && note.gap >= 0.1 && !isObvious(fens[i], moves[i], moves[i - 1]))
+        return "great";
+    }
+    return isBest ? "best" : "excellent";
+  });
+}
 
 /** Lichess's per-move accuracy curve, averaged over one side's moves. */
 export function accuracy(notes: MoveNote[], side: 0 | 1): number | null {
@@ -30,6 +112,29 @@ export function accuracy(notes: MoveNote[], side: 0 | 1): number | null {
     Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * n.drop * 100) - 3.1669)),
   );
   return each.reduce((a, b) => a + b, 0) / each.length;
+}
+
+/**
+ * What accuracy players of a rating usually manage in one game, and how much that varies.
+ * Fitted to 671 rated Lichess games between players rated 600 to 2400.
+ */
+const TYPICAL = { at: 1500, accuracy: 86.2, perPoint: 0.0044, spread: 6.1 };
+/** How far one good or bad day can stray from a player's rating. */
+const FORM = 600;
+
+/**
+ * Roughly the rating someone played at. One game says little, so this starts
+ * from their usual rating and lets the accuracy pull it up or down.
+ */
+export function gameRating(notes: MoveNote[], side: 0 | 1, usual: number): number | null {
+  const got = accuracy(notes, side);
+  const moves = notes.filter((_, i) => i % 2 === side).length;
+  if (got === null || moves < 10) return null;
+  const { at, accuracy: typical, perPoint, spread } = TYPICAL;
+  const shown = Math.max(100, Math.min(3200, at + (got - typical) / perPoint));
+  const doubt = spread / perPoint;
+  const trust = FORM ** 2 / (FORM ** 2 + doubt ** 2);
+  return Math.round((usual + (shown - usual) * trust) / 50) * 50;
 }
 
 export function positions(game: Pick<GameRecord, "startFen" | "moves">): string[] {
@@ -44,33 +149,61 @@ function terminalScore(fen: string): Score | null {
   return null;
 }
 
+interface Look {
+  /** White's point of view. */
+  score: Score;
+  best: string;
+  /** The runner-up, or nothing if there was only one legal move. */
+  second?: Score;
+}
+
+/** Judge a move from the engine's look at the position before it and the score after. */
+export function noteOf(before: Look, move: string, after: Score, mover: "w" | "b"): MoveNote {
+  const chance = (s: Score) => winChance(mover === "w" ? s : flip(s));
+  const had = chance(before.score);
+  return {
+    // The engine can think less of its own choice a move later. That isn't the player's fault.
+    drop: move === before.best ? 0 : Math.max(0, had - chance(after)),
+    best: before.best,
+    score: after,
+    gap: before.second ? Math.max(0, had - chance(before.second)) : null,
+  };
+}
+
+/** A review from before moves were compared with the runner-up has to be done again. */
+export const finishedReview = (g: GameRecord): MoveNote[] | undefined =>
+  g.review?.every((n) => n.gap !== undefined) ? g.review : undefined;
+
+type Search = (
+  fen: string,
+  go: string,
+  multipv: number,
+) => Promise<{ best: string | null; lines: { score: Score }[] }>;
+
 export async function reviewGame(
-  engine: Engine,
-  game: GameRecord,
-  onProgress: (done: number, total: number) => void,
-  signal: AbortSignal,
+  search: Search,
+  game: Pick<GameRecord, "startFen" | "moves">,
+  onProgress: (done: number, total: number) => void = () => {},
 ): Promise<MoveNote[]> {
   const fens = positions(game);
-  const evals: { score: Score; best: string }[] = [];
+  const looks: Look[] = [];
   for (const fen of fens) {
+    const white = (s: Score) => (fen.split(" ")[1] === "w" ? s : flip(s));
     const over = terminalScore(fen);
-    if (over) evals.push({ score: over, best: "" });
+    if (over) looks.push({ score: white(over), best: "" });
     else {
-      const { lines, best } = await engine.search(fen, "nodes 160000", { signal });
-      evals.push({ score: lines[0]?.score ?? { type: "cp", value: 0 }, best: best ?? "" });
+      const { lines, best } = await search(fen, "nodes 200000", 2);
+      looks.push({
+        score: white(lines[0]?.score ?? { type: "cp", value: 0 }),
+        best: best ?? "",
+        second: lines[1] && white(lines[1].score),
+      });
     }
-    onProgress(evals.length, fens.length);
+    onProgress(looks.length, fens.length);
   }
-  return game.moves.map((_, i) => {
-    const before = winChance(evals[i].score);
-    const after = winChance(flip(evals[i + 1].score));
-    const whiteToMoveAfter = fens[i + 1].split(" ")[1] === "w";
-    return {
-      drop: Math.max(0, before - after),
-      best: evals[i].best,
-      score: whiteToMoveAfter ? evals[i + 1].score : flip(evals[i + 1].score),
-    };
-  });
+  return game.moves.map((move, i) =>
+    noteOf(looks[i], move, looks[i + 1].score, fens[i].split(" ")[1] as "w" | "b"),
+  );
 }
 
 /** Turn the player's own mistakes and blunders into positions to practise. */

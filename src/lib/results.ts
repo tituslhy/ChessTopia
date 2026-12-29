@@ -35,14 +35,22 @@ function rate(
   const after = updateRating(before, them, score);
   if (pace !== 1 && after.r > before.r)
     after.r = before.r + Math.max(1, (after.r - before.r) * pace);
-  const entry = { ...after, at: now, games: before.games + 1 };
+  const shown = Math.round(after.r);
+  const entry = {
+    ...after,
+    at: now,
+    games: before.games + 1,
+    start: before.start,
+    peak: Math.max(before.peak, shown),
+    low: Math.min(before.low, shown),
+  };
   return {
-    delta: Math.round(after.r) - Math.round(before.r),
-    after: Math.round(after.r),
+    delta: shown - Math.round(before.r),
+    after: shown,
     state: {
       ...s,
       ratings: { ...s.ratings, [key]: entry },
-      history: [...s.history, { t: now, key, r: Math.round(after.r) }].slice(-4000),
+      history: [...s.history, { t: now, key, r: shown }].slice(-4000),
     } satisfies State,
   };
 }
