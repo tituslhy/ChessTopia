@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { BotFace } from "../components/BotFace";
 import { PuzzleBoard, sideToMove } from "../components/PuzzleBoard";
 import { Delta } from "../components/ui";
-import { BOTS, botById, TEMPERAMENTS } from "../lib/bots";
+import { BOTS, botById, nearestBot, TEMPERAMENTS } from "../lib/bots";
 import { dailyPuzzle, THEME_LABELS } from "../lib/puzzles";
 import { recordPuzzle, type PuzzleLike } from "../lib/results";
 import { go } from "../lib/router";
@@ -29,7 +29,12 @@ function Welcome() {
           <button
             key={l.name}
             onClick={() =>
-              setState((s) => ({ ...s, welcomed: true, ratings: initialState(l.r, 170).ratings }))
+              setState((s) => ({
+                ...s,
+                welcomed: true,
+                ratings: initialState(l.r, 170).ratings,
+                lastSetup: { ...s.lastSetup, botId: nearestBot(l.r).id },
+              }))
             }
           >
             <strong>{l.name}</strong>

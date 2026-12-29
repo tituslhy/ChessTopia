@@ -124,7 +124,9 @@ export function Board({
 
   if (tracked.fen !== fen) {
     setTracked({ fen, pieces: track(tracked.pieces, readFen(fen), () => counter.current++) });
-    setSelected(null);
+    // Keep hold of a piece you'd already picked up when the bot moved, unless it got taken.
+    const held = readFen(fen).find((p) => p.sq === selected);
+    if (held?.color !== movable) setSelected(null);
     setPromoting(null);
   }
   // Drawn in a fixed order: moving DOM nodes around would cut their slide short.

@@ -935,6 +935,71 @@ progress::-moz-progress-bar {
   flex: 1 1 auto;
   padding: 8px 12px;
 }
+/* On a phone the game's buttons take the tab bar's place, right under your thumb. */
+@media (max-width: 859px) {
+  body:has(.game) nav {
+    display: none;
+  }
+  .controls {
+    position: fixed;
+    z-index: 5;
+    inset: auto 0 0;
+    flex-wrap: nowrap;
+    gap: 0;
+    height: var(--nav);
+    padding-bottom: env(safe-area-inset-bottom);
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+  }
+  .controls .quiet {
+    flex: 1 1 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 4px 2px;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--ink);
+    text-decoration: none;
+    font-size: 0.8rem;
+    line-height: 1.1;
+    text-align: center;
+  }
+}
+/* The coach has to be seen to be useful, so on a phone it sits above the buttons. */
+@media (max-width: 859px) {
+  .game .note p {
+    flex: 1;
+  }
+  .game .note .quiet {
+    white-space: nowrap;
+  }
+  /* The same button is in the bar just below. */
+  .wide-only {
+    display: none;
+  }
+  .game .note {
+    position: fixed;
+    z-index: 6;
+    inset: auto 12px calc(var(--nav) + 8px);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 9px 10px 9px 14px;
+    font-size: 0.925rem;
+    line-height: 1.3;
+    animation: pop 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  }
+}
+@media (min-width: 860px) {
+  .controls .leave {
+    display: none;
+  }
+}
 .note {
   box-shadow: inset 0 0 0 2px var(--accent);
 }
@@ -973,6 +1038,78 @@ progress::-moz-progress-bar {
 .big-rating small {
   display: block;
   font: 500 0.925rem var(--body);
+}
+
+/* Banter: under the bot's name on a phone, beside its portrait on a laptop. */
+.bubble {
+  width: fit-content;
+  max-width: 100%;
+  padding: 7px 12px;
+  border-radius: 4px 13px 13px 13px;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 0.95rem;
+  line-height: 1.3;
+  font-weight: 550;
+  animation: pop 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+.bubble.below {
+  border-radius: 13px;
+}
+.verdict > p.bubble {
+  color: var(--bg);
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.94);
+  }
+}
+/* On phones the space is always held, so the board never jumps mid-move. */
+.seat.chatty {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  grid-template-rows: 46px 46px;
+  row-gap: 4px;
+}
+.seat.chatty .bubble {
+  grid-column: 1 / -1;
+  align-self: center;
+  padding: 5px 12px;
+  font-size: 0.9rem;
+}
+.chat {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+@media (min-width: 860px) {
+  .seat.chatty {
+    display: flex;
+  }
+  .seat.chatty .bubble {
+    display: none;
+  }
+  .chat {
+    position: static;
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    width: auto;
+    height: 168px;
+    overflow: hidden;
+    clip-path: none;
+  }
+  .chat > div {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 6px;
+    max-height: 100%;
+    min-width: 0;
+  }
 }
 
 /* ── Puzzles ────────────────────────────────────────── */
@@ -1325,7 +1462,8 @@ tr.none {
     position: sticky;
     top: 0;
     z-index: 5;
-    padding: 8px 0;
+    margin: 0 -12px;
+    padding: 8px 12px;
     background: var(--bg);
     justify-items: center;
   }

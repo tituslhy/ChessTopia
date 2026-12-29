@@ -67,6 +67,7 @@ export interface RetryCard {
 
 export interface Settings {
   sound: boolean;
+  chat: boolean;
   coordinates: boolean;
   legalDots: boolean;
   animate: boolean;
@@ -138,6 +139,7 @@ export function initialState(start = 1000, rd = 350): State {
     style: DEFAULT_STYLE,
     settings: {
       sound: true,
+      chat: true,
       coordinates: true,
       legalDots: true,
       animate: true,

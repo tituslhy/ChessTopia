@@ -1,6 +1,7 @@
 import { Chess } from "chess.js";
 import { describe, expect, it } from "vitest";
 import { appeal, BOTS, botById, chooseMove, openingMove } from "../src/lib/bots";
+import { lineFor, momentOf, type Moment } from "../src/lib/banter";
 import { shuffledFen } from "../src/lib/chess960";
 import { afterBreak, newRating, stakes, updateRating, type Rating } from "../src/lib/rating";
 import { finishGame, flagVerdict, recordPuzzle, reviewCard, verdict } from "../src/lib/results";
@@ -230,5 +231,38 @@ describe("shuffled start and themes", () => {
       expect(PIECE_SETS.some((b) => b.id === style.pieces)).toBe(true);
       expect(ROOMS.some((b) => b.id === style.room)).toBe(true);
     }
+  });
+});
+
+describe("banter", () => {
+  it("gives every bot something to say at every moment", () => {
+    const moments: Moment[] = [
+      "hello",
+      "idle",
+      "takes",
+      "loses",
+      "checks",
+      "checked",
+      "slow",
+      "won",
+      "lost",
+      "drew",
+    ];
+    for (const b of BOTS)
+      for (const m of moments) expect(lineFor(b, m, new Set()), `${b.id} ${m}`).toBeTruthy();
+  });
+  it("never repeats itself in a game", () => {
+    const said = new Set<string>();
+    for (let l = lineFor(BOTS[0], "idle", said); l; l = lineFor(BOTS[0], "idle", said)) {
+      expect(said.has(l)).toBe(false);
+      said.add(l);
+    }
+    expect(said.size).toBe(6);
+  });
+  it("reacts to what happened, from its own side", () => {
+    expect(momentOf({ san: "Nxe5", captured: "n" }, true)).toBe("takes");
+    expect(momentOf({ san: "Nxe5+", captured: "q" }, false)).toBe("loses");
+    expect(momentOf({ san: "Qh5+" }, false)).toBe("checked");
+    expect(momentOf({ san: "exd5", captured: "p" }, true)).toBe("idle");
   });
 });

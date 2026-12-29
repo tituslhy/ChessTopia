@@ -2,8 +2,8 @@
 
 A daily chess gym for your phone: puzzles at your level, bots with real personalities, and a rating that counts.
 
-- **Puzzles.** Rated puzzles that follow your level, drills by theme, a three-minute rush, and a missed pile that comes back after 1, 3, 7 and 21 days.
-- **Bots.** 18 opponents in five styles: attackers, turtles, traders, tricksters and all-rounders. Their ratings are [measured](docs/bot-ratings.md), not guessed.
+- **Puzzles.** More than 48,000 from Lichess, served at your level. Also drills by theme, a three-minute rush, and a missed pile that comes back after 1, 3, 7 and 21 days.
+- **Bots.** 18 opponents in five styles: attackers, turtles, traders, tricksters and all-rounders. They talk a lot of rubbish while they play. Their ratings are [measured](docs/bot-ratings.md), not guessed.
 - **Fair ratings.** Separate Glicko-2 ratings for bullet, blitz, rapid, classical and puzzles. You see what a win, draw or loss is worth before you start.
 - **Practice games.** Take backs, hints, a live evaluation and a coach, each on its own switch. They never touch your rating.
 - **Review.** Stockfish finds your mistakes and turns them into puzzles.
@@ -28,7 +28,6 @@ It is a static site, so any static host will do. No server and no keys.
 | Command | What it does |
 | --- | --- |
 | `zstd -dc lichess_db_puzzle.csv.zst \| npx tsx scripts/import-puzzles.ts` | Rebuilds `public/puzzles` from the [Lichess puzzle database](https://database.lichess.org/#puzzles) |
-| `npx tsx scripts/make-puzzles.ts games.jsonl 400 5` | Makes puzzles from bot games instead |
 | `npx tsx scripts/calibrate.ts 10 games.jsonl` | Plays bots against each other for 10 minutes and measures them |
 
 When you change the engine or anything in `public/` that keeps its name, bump `CACHE` in `public/sw.js`.

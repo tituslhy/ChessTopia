@@ -135,6 +135,12 @@ function SettingsPanel({ settings }: { settings: Settings }) {
     <section className="panel toggles">
       <h2>Feel</h2>
       <Toggle label="Sounds" on={settings.sound} onChange={(v) => set({ sound: v })} />
+      <Toggle
+        label="Bots talk during games"
+        hint="They swear. They can't hear you."
+        on={settings.chat}
+        onChange={(v) => set({ chat: v })}
+      />
       <Toggle label="Pieces slide" on={settings.animate} onChange={(v) => set({ animate: v })} />
       <Toggle
         label="Show where a piece can go"

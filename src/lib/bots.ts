@@ -26,25 +26,25 @@ export const TEMPERAMENTS: Record<
     label: "Attacker",
     blurb: "Comes straight for your king",
     practise: "Practise defending and punishing overreach",
-    taste: { check: 28, capture: 14, hunt: 7, storm: 14, castle: -10, venture: 12, trade: -14 },
+    taste: { check: 50, capture: 18, hunt: 15, storm: 28, castle: -25, venture: 24, trade: -30 },
   },
   turtle: {
     label: "Turtle",
     blurb: "Builds a wall and waits",
     practise: "Practise breaking down a solid position",
-    taste: { check: -8, capture: -6, hunt: -4, storm: -16, castle: 40, venture: -24, trade: 4 },
+    taste: { check: -12, capture: -10, hunt: -8, storm: -36, castle: 95, venture: -50, trade: 5 },
   },
   trader: {
     label: "Trader",
     blurb: "Swaps everything off",
     practise: "Practise your endgames",
-    taste: { check: 0, capture: 10, hunt: 0, storm: 0, castle: 12, venture: 0, trade: 42 },
+    taste: { check: 0, capture: 12, hunt: 0, storm: 0, castle: 25, venture: 0, trade: 110 },
   },
   wildcard: {
     label: "Trickster",
     blurb: "Odd openings, sneaky threats",
     practise: "Practise thinking for yourself early",
-    taste: { check: 14, capture: 0, hunt: 3, storm: 10, castle: -8, venture: 16, trade: -10 },
+    taste: { check: 22, capture: 0, hunt: 8, storm: 24, castle: -20, venture: 26, trade: -20 },
   },
   allrounder: {
     label: "All-rounder",
@@ -82,7 +82,7 @@ export const BOTS: Bot[] = [
   {
     id: "pip",
     name: "Pip",
-    rating: 400,
+    rating: 200,
     temperament: "wildcard",
     piece: "p",
     colors: ["#ffd65c", "#e8772e"],
@@ -90,15 +90,15 @@ export const BOTS: Bot[] = [
     style: "Leaves pieces lying around like socks",
     nodes: 1500,
     lines: 40,
-    temp: 190,
-    slip: 0.3,
-    slipTemp: 900,
+    temp: 270,
+    slip: 0.42,
+    slipTemp: 1400,
     opening: { white: ["e2e4", "a2a4", "h2h4"], vsE4: ["e7e5", "a7a5"], vsD4: ["d7d5", "h7h5"] },
   },
   {
     id: "shelly",
     name: "Shelly",
-    rating: 550,
+    rating: 400,
     temperament: "turtle",
     piece: "p",
     colors: ["#9ccc65", "#3f7d3a"],
@@ -106,15 +106,15 @@ export const BOTS: Bot[] = [
     style: "Tucks in behind her pawns and waits",
     nodes: 1500,
     lines: 40,
-    temp: 165,
-    slip: 0.24,
-    slipTemp: 750,
+    temp: 195,
+    slip: 0.28,
+    slipTemp: 900,
     opening: { white: ["e2e3", "d2d3"], vsE4: ["e7e6", "d7d6"], vsD4: ["e7e6", "d7d6"] },
   },
   {
     id: "rocket",
     name: "Rocket",
-    rating: 700,
+    rating: 600,
     temperament: "attacker",
     piece: "n",
     colors: ["#ff6b4a", "#a3223f"],
@@ -122,7 +122,7 @@ export const BOTS: Bot[] = [
     style: "Throws everything at your king by move six",
     nodes: 2000,
     lines: 40,
-    temp: 140,
+    temp: 150,
     slip: 0.18,
     slipTemp: 600,
     opening: { white: ["e2e4"], vsE4: ["e7e5", "d7d5"], vsD4: ["e7e5", "f7f5"] },
@@ -146,7 +146,7 @@ export const BOTS: Bot[] = [
   {
     id: "bruno",
     name: "Bruno",
-    rating: 1000,
+    rating: 950,
     temperament: "turtle",
     piece: "r",
     colors: ["#c98f5a", "#6b3d1f"],
@@ -162,7 +162,7 @@ export const BOTS: Bot[] = [
   {
     id: "ziggy",
     name: "Ziggy",
-    rating: 1050,
+    rating: 1000,
     temperament: "wildcard",
     piece: "n",
     colors: ["#c792ea", "#5b2a86"],
@@ -210,7 +210,7 @@ export const BOTS: Bot[] = [
   {
     id: "mortimer",
     name: "Mortimer",
-    rating: 1400,
+    rating: 1350,
     temperament: "turtle",
     piece: "k",
     colors: ["#90a4ae", "#37474f"],
@@ -242,7 +242,7 @@ export const BOTS: Bot[] = [
   {
     id: "saffron",
     name: "Saffron",
-    rating: 1600,
+    rating: 1750,
     temperament: "allrounder",
     piece: "q",
     colors: ["#f5b82e", "#b3411e"],
@@ -258,7 +258,7 @@ export const BOTS: Bot[] = [
   {
     id: "viktor",
     name: "Viktor",
-    rating: 1800,
+    rating: 2000,
     temperament: "trader",
     piece: "r",
     colors: ["#a8b2c8", "#3b4663"],
@@ -274,7 +274,7 @@ export const BOTS: Bot[] = [
   {
     id: "nix",
     name: "Nix",
-    rating: 1900,
+    rating: 2100,
     temperament: "wildcard",
     piece: "b",
     colors: ["#66d9a8", "#1b5e57"],
@@ -290,7 +290,7 @@ export const BOTS: Bot[] = [
   {
     id: "nadia",
     name: "Nadia",
-    rating: 2050,
+    rating: 2200,
     temperament: "attacker",
     piece: "q",
     colors: ["#e0559a", "#4d1468"],
@@ -306,7 +306,7 @@ export const BOTS: Bot[] = [
   {
     id: "quill",
     name: "Professor Quill",
-    rating: 2300,
+    rating: 2550,
     temperament: "allrounder",
     piece: "b",
     colors: ["#6fb98f", "#12403a"],
@@ -322,7 +322,7 @@ export const BOTS: Bot[] = [
   {
     id: "aldous",
     name: "Sir Aldous",
-    rating: 2500,
+    rating: 2750,
     temperament: "turtle",
     piece: "r",
     colors: ["#b7a58a", "#4b3a2b"],
@@ -338,7 +338,7 @@ export const BOTS: Bot[] = [
   {
     id: "baroness",
     name: "The Baroness",
-    rating: 2750,
+    rating: 2850,
     temperament: "attacker",
     piece: "q",
     colors: ["#c23b52", "#2a0f24"],
@@ -354,7 +354,7 @@ export const BOTS: Bot[] = [
   {
     id: "kraken",
     name: "The Kraken",
-    rating: 3150,
+    rating: 3200,
     temperament: "allrounder",
     piece: "k",
     colors: ["#6f8cff", "#141c5c"],
@@ -368,6 +368,10 @@ export const BOTS: Bot[] = [
     opening: { white: [], vsE4: [], vsD4: [] },
   },
 ];
+
+/** The closest match for a rating, so the first game you're offered is a fair one. */
+export const nearestBot = (rating: number) =>
+  BOTS.reduce((a, b) => (Math.abs(b.rating - rating) < Math.abs(a.rating - rating) ? b : a));
 
 export const botById = (id: string): Bot => BOTS.find((b) => b.id === id) ?? BOTS[4];
 
@@ -422,7 +426,7 @@ export function chooseMove(
   if (lines.length === 0) return null;
   const temp = rng() < bot.slip ? bot.slipTemp : bot.temp;
   // Sharper bots hold their taste in check, or style would cost them their strength.
-  const strength = Math.min(1.5, 0.35 + temp / 60);
+  const strength = Math.min(1.6, 0.45 + temp / 60);
   const scored = lines.map((l) => ({
     move: l.pv[0],
     value: toCp(l.score) + (taste.get(l.pv[0]) ?? 0) * strength,

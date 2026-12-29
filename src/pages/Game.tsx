@@ -9,6 +9,8 @@ import { go } from "../lib/router";
 import { useStore, type GameRecord, type LiveGame } from "../lib/store";
 import { clockText, poolFor, POOL_NAMES, tcLabel } from "../lib/time";
 import { toCp, type Score } from "../lib/uci";
+import { lineFor } from "../lib/banter";
+import { useChat } from "../lib/useChat";
 import { useGame } from "../lib/useGame";
 import { startGame } from "./Play";
 import { Chess } from "chess.js";
@@ -49,6 +51,7 @@ function Seat({
   clock,
   active,
   low,
+  says,
 }: {
   name: string;
   note: string;
@@ -59,10 +62,12 @@ function Seat({
   clock: string | null;
   active: boolean;
   low: boolean;
+  /** The bot's latest line, on phones. Null keeps the space; undefined means no chat. */
+  says?: string | null;
 }) {
   const style = useStore((s) => s.style);
   return (
-    <div className={`seat${active ? " active" : ""}`}>
+    <div className={`seat${active ? " active" : ""}${says !== undefined ? " chatty" : ""}`}>
       {face}
       <div className="who">
         <strong>{name}</strong> <small>{note}</small>
@@ -76,6 +81,11 @@ function Seat({
         </div>
       </div>
       {clock && <time className={`clock${low ? " low" : ""}`}>{clock}</time>}
+      {says && (
+        <p key={says} className="bubble" aria-hidden="true">
+          {says}
+        </p>
+      )}
     </div>
   );
 }
@@ -146,6 +156,8 @@ export function sanList(startFen: string | undefined, moves: string[]) {
 export function GameScreen({ live }: { live: LiveGame }) {
   useEffect(() => void window.scrollTo(0, 0), []);
   const g = useGame(live);
+  const messages = useChat(live);
+  const chatOn = useStore((s) => s.settings.chat);
   const [spin, setSpin] = useState(false);
   const [hint, setHint] = useState<string | null>(null);
   const [sure, setSure] = useState(false);
@@ -189,6 +201,7 @@ export function GameScreen({ live }: { live: LiveGame }) {
         lead={side === "w" ? taken.lead : -taken.lead}
         clock={clock(side)}
         active={g.turn === side}
+        says={isMe || !chatOn ? undefined : (messages.at(-1)?.text ?? null)}
         low={live.tc !== null && g.left(side) < 20_000}
       />
     );
@@ -212,6 +225,18 @@ export function GameScreen({ live }: { live: LiveGame }) {
         {seat(flipped ? "b" : "w")}
       </div>
       <div className="side">
+        {chatOn && (
+          <section className="chat" aria-label={`${g.bot.name} says`} aria-live="polite">
+            <BotFace bot={g.bot} size={84} />
+            <div>
+              {messages.map((m) => (
+                <p key={m.id} className="bubble">
+                  {m.text}
+                </p>
+              ))}
+            </div>
+          </section>
+        )}
         {g.engineError && (
           <section className="panel note bad" role="alert">
             <p>
@@ -231,7 +256,7 @@ export function GameScreen({ live }: { live: LiveGame }) {
             </p>
             <div className="row">
               {g.canTakeBack && (
-                <button className="quiet" onClick={g.takeBack}>
+                <button className="quiet wide-only" onClick={g.takeBack}>
                   Take it back
                 </button>
               )}
@@ -257,6 +282,9 @@ export function GameScreen({ live }: { live: LiveGame }) {
             onPick={(p) => setViewPly(p === live.moves.length ? null : p)}
           />
           <div className="controls">
+            <a className="quiet leave" href="#/today">
+              <Icon name="today" /> Home
+            </a>
             {assists?.takebacks && (
               <button className="quiet" onClick={g.takeBack} disabled={!g.canTakeBack}>
                 <Icon name="undo" /> Take back
@@ -293,20 +321,17 @@ export function GameScreen({ live }: { live: LiveGame }) {
   );
 }
 
+/** Your result, in terms of how the bot takes it. */
+const SAYS = { win: "lost", loss: "won", draw: "drew" } as const;
 const HEADLINE = { win: "You won", loss: "You lost", draw: "Drawn" };
-const LINES = {
-  win: ["demands a recount.", "is updating their CV.", "says the sun was in their eyes."],
-  loss: ["is being insufferable about it.", "would like that framed.", "says good game. Smugly."],
-  draw: ["shakes your hand a bit too firmly.", "calls it a moral victory."],
-};
-
 export function GameOver({ game, onClose }: { game: GameRecord; onClose: () => void }) {
   useEffect(() => void window.scrollTo(0, 0), []);
   const bot = botById(game.botId);
   const fen = useMemo(() => positions(game).at(-1)!, [game]);
   const last = game.moves.at(-1);
   const pool = poolFor(game.tc);
-  const line = LINES[game.result][game.moves.length % LINES[game.result].length];
+  const chat = useStore((s) => s.settings.chat);
+  const line = lineFor(bot, SAYS[game.result], new Set(), () => 0);
   return (
     <div className="split">
       <div className="stage">
@@ -321,9 +346,8 @@ export function GameOver({ game, onClose }: { game: GameRecord; onClose: () => v
         <section className={`panel verdict ${game.result}`}>
           <BotFace bot={bot} size={72} />
           <h1>{HEADLINE[game.result]}</h1>
-          <p>
-            {game.reason}. {bot.name} {line}
-          </p>
+          {chat && line && <p className="bubble below">{line}</p>}
+          <p>{game.reason}</p>
           {game.delta !== undefined && (
             <p className="big-rating">
               {game.ratingAfter} <Delta n={game.delta} />

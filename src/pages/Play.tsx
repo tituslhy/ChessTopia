@@ -1,7 +1,7 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { BotFace } from "../components/BotFace";
 import { Chips, Icon, signed, Toggle } from "../components/ui";
-import { BOTS, botById, TEMPERAMENTS, type Temperament } from "../lib/bots";
+import { BOTS, botById, nearestBot, TEMPERAMENTS, type Temperament } from "../lib/bots";
 import { shuffledFen } from "../lib/chess960";
 import { stakes } from "../lib/rating";
 import { BOT_RD, currentRating } from "../lib/results";
@@ -55,9 +55,15 @@ function Setup() {
   const me = currentRating(state, pool);
   const odds = useMemo(() => stakes(me, { r: bot.rating, rd: BOT_RD }), [me.r, me.rd, bot.rating]);
   const shown = BOTS.filter((b) => filter === "all" || b.temperament === filter);
-  const nearest = BOTS.reduce((a, b) =>
-    Math.abs(b.rating - me.r) < Math.abs(a.rating - me.r) ? b : a,
-  );
+  const nearest = nearestBot(me.r);
+  const roster = useRef<HTMLDivElement>(null);
+  // The roster scrolls sideways on a phone, so start it at whoever is picked.
+  useEffect(() => {
+    const el = roster.current;
+    const b = el?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (el && b)
+      el.scrollLeft = b.offsetLeft - el.offsetLeft - (el.clientWidth - b.clientWidth) / 2;
+  }, []);
   const mood = TEMPERAMENTS[bot.temperament];
   const byPool = PRESETS.reduce(
     (m, p) => ((m[poolFor(p)] ??= []).push(p), m),
@@ -83,7 +89,7 @@ function Setup() {
             })),
           ]}
         />
-        <div className="bots" role="group" aria-label="Opponents">
+        <div className="bots" ref={roster} role="group" aria-label="Opponents">
           {shown.map((b) => (
             <button
               key={b.id}

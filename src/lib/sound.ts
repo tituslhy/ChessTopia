@@ -50,7 +50,7 @@ function tone(
 }
 
 export type Sound =
-  "move" | "capture" | "check" | "right" | "wrong" | "win" | "loss" | "draw" | "low";
+  "move" | "capture" | "check" | "right" | "wrong" | "win" | "loss" | "draw" | "low" | "chat";
 
 export function play(sound: Sound) {
   try {
@@ -63,6 +63,7 @@ export function play(sound: Sound) {
     if (sound === "win") [523, 659, 784, 1047].forEach((f, i) => tone(i * 0.1, f, 0.45, 0.08));
     if (sound === "loss") [392, 330, 262].forEach((f, i) => tone(i * 0.16, f, 0.5, 0.07));
     if (sound === "draw") [440, 440].forEach((f, i) => tone(i * 0.16, f, 0.3, 0.07));
+    if (sound === "chat") tone(0, 520, 0.07, 0.035);
     if (sound === "low") tone(0, 880, 0.09, 0.06, "square");
   } catch {
     // Audio is a nicety. Never let it break a move.
