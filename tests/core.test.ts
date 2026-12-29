@@ -1,0 +1,234 @@
+import { Chess } from "chess.js";
+import { describe, expect, it } from "vitest";
+import { appeal, BOTS, botById, chooseMove, openingMove } from "../src/lib/bots";
+import { shuffledFen } from "../src/lib/chess960";
+import { afterBreak, newRating, stakes, updateRating, type Rating } from "../src/lib/rating";
+import { finishGame, flagVerdict, recordPuzzle, reviewCard, verdict } from "../src/lib/results";
+import { accuracy, gradeOf, mistakesToCards } from "../src/lib/review";
+import {
+  initialState,
+  NO_HELP,
+  readSave,
+  streak,
+  type GameRecord,
+  type LiveGame,
+} from "../src/lib/store";
+import { BOARDS, FINISHES, PIECE_SETS, PRESETS, ROOMS } from "../src/lib/themes";
+import { botThinkMs, clockText, poolFor } from "../src/lib/time";
+import { parseInfo, toCp, winChance, type EngineLine } from "../src/lib/uci";
+
+const live = (patch: Partial<LiveGame> = {}): LiveGame => ({
+  id: "g1",
+  at: 0,
+  botId: "bruno",
+  color: "w",
+  tc: { min: 5, inc: 0 },
+  rated: true,
+  shuffle: false,
+  assists: NO_HELP,
+  moves: ["e2e4", "e7e5"],
+  clocks: { w: 1, b: 1 },
+  ...patch,
+});
+
+describe("rating", () => {
+  it("matches the worked example in Glickman's paper", () => {
+    // The paper rates three games at once; one at a time lands close by, so check the first alone.
+    const r = updateRating({ r: 1500, rd: 200, vol: 0.06 }, { r: 1400, rd: 30 }, 1);
+    expect(r.r).toBeCloseTo(1563.6, 0);
+    expect(r.rd).toBeCloseTo(175.4, 0);
+  });
+  it("treats a win and a loss against an equal the same", () => {
+    const s = stakes({ r: 1200, rd: 80, vol: 0.06 }, { r: 1200, rd: 50 });
+    expect(s.win).toBe(-s.loss);
+    expect(s.draw).toBe(0);
+  });
+  it("finds the true level of a steady player", () => {
+    let me: Rating = newRating(1000);
+    let seed = 7;
+    const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 300; i++) {
+      const bot = BOTS[4 + (i % 6)].rating;
+      me = updateRating(
+        me,
+        { r: bot, rd: 50 },
+        rng() < 1 / (1 + 10 ** ((bot - 1450) / 400)) ? 1 : 0,
+      );
+    }
+    expect(Math.abs(me.r - 1450)).toBeLessThan(120);
+  });
+  it("grows less certain after a break", () => {
+    expect(afterBreak({ r: 1200, rd: 60, vol: 0.06 }, 365).rd).toBeGreaterThan(100);
+  });
+});
+
+describe("time", () => {
+  it("sorts clocks into the four ratings", () => {
+    expect(poolFor({ min: 1, inc: 0 })).toBe("bullet");
+    expect(poolFor({ min: 2, inc: 1 })).toBe("bullet");
+    expect(poolFor({ min: 3, inc: 2 })).toBe("blitz");
+    expect(poolFor({ min: 10, inc: 0 })).toBe("rapid");
+    expect(poolFor({ min: 15, inc: 10 })).toBe("rapid");
+    expect(poolFor({ min: 30, inc: 0 })).toBe("classical");
+    expect(poolFor(null)).toBe("classical");
+  });
+  it("shows tenths only when it matters", () => {
+    expect(clockText(600_000)).toBe("10:00");
+    expect(clockText(9_440)).toBe("0:09.4");
+    expect(clockText(-5)).toBe("0:00.0");
+    expect(clockText(5_400_000)).toBe("1:30:00");
+  });
+  it("never lets a bot think itself out of time", () => {
+    for (const ms of [200, 3000, 60_000]) {
+      expect(botThinkMs({ min: 1, inc: 0 }, ms, 40, 1)).toBeLessThan(Math.max(121, ms));
+    }
+  });
+});
+
+describe("results", () => {
+  it("rates only the pool that was played", () => {
+    const s = { ...initialState(1000), live: live() };
+    const n = finishGame(s, live(), "win", "Checkmate");
+    expect(n.ratings.blitz.r).toBeGreaterThan(1000);
+    expect(n.ratings.rapid.r).toBe(1000);
+    expect(n.ratings.puzzle.r).toBe(1000);
+    expect(n.games[0].delta).toBeGreaterThan(0);
+    expect(n.live).toBeNull();
+  });
+  it("leaves the rating alone in practice games", () => {
+    const n = finishGame(initialState(1000), live({ rated: false }), "loss", "You resigned");
+    expect(n.ratings.blitz.r).toBe(1000);
+    expect(n.games[0].delta).toBeUndefined();
+  });
+  it("gives puzzles their own rating and brings misses back", () => {
+    const p = { id: "x", fen: "", moves: [], rating: 1000, themes: ["fork"] };
+    const now = Date.now();
+    const { state, delta } = recordPuzzle(initialState(1000), p, false, { rated: true }, now);
+    expect(delta).toBeLessThan(0);
+    expect(state.ratings.puzzle.games).toBe(1);
+    expect(state.puzzles.themes.fork).toEqual([0, 1]);
+    expect(state.puzzles.retry[0].due).toBe(now + 86_400_000);
+    let s = state;
+    for (let i = 0; i < 4; i++) s = reviewCard(s, "x", true, now);
+    expect(s.puzzles.retry).toHaveLength(0);
+  });
+  it("knows how games end", () => {
+    const mate = new Chess("rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3");
+    expect(verdict(mate, "w")?.result).toBe("loss");
+    expect(verdict(mate, "b")?.result).toBe("win");
+    expect(verdict(new Chess(), "w")).toBeNull();
+  });
+  it("draws on time when the other side can't mate", () => {
+    const bare = new Chess("8/8/4k3/8/8/4K2Q/8/8 w - - 0 1");
+    expect(flagVerdict(bare, "w", "w").result).toBe("draw");
+    expect(flagVerdict(bare, "b", "w").result).toBe("win");
+  });
+  it("counts a streak that ended yesterday", () => {
+    const s = initialState();
+    s.puzzles.days = { "2026-12-27": [1, 1], "2026-12-28": [2, 3] };
+    expect(streak(s, new Date(2026, 11, 29))).toBe(2);
+    expect(streak(s, new Date(2026, 11, 30))).toBe(0);
+  });
+  it("refuses files that aren't backups", () => {
+    expect(readSave("{}")).toBeNull();
+    expect(readSave("nope")).toBeNull();
+    expect(readSave(JSON.stringify(initialState(1234)))?.ratings.blitz.r).toBe(1234);
+  });
+});
+
+describe("bots", () => {
+  const line = (move: string, cp: number): EngineLine => ({
+    multipv: 1,
+    depth: 1,
+    pv: [move],
+    score: { type: "cp", value: cp },
+  });
+  it("only ever opens with legal moves", () => {
+    for (const b of BOTS) {
+      b.opening.white.forEach((m) => expect(() => new Chess().move(m)).not.toThrow());
+      for (const [first, replies] of [
+        ["e2e4", b.opening.vsE4],
+        ["d2d4", b.opening.vsD4],
+      ] as const)
+        replies.forEach((m) => {
+          const c = new Chess();
+          c.move(first);
+          expect(() => c.move(m)).not.toThrow();
+        });
+    }
+    expect(openingMove(botById("pip"), ["g1f3"], Math.random)).toBeNull();
+  });
+  it("are listed from weakest to strongest", () => {
+    const r = BOTS.map((b) => b.rating);
+    expect(r).toEqual([...r].sort((a, b) => a - b));
+  });
+  it("blunder less the stronger they are", () => {
+    const lines = [line("a", 0), line("b", -120)];
+    const errors = (id: string) => {
+      let n = 0;
+      for (let i = 0; i < 2000; i++)
+        if (chooseMove(botById(id), lines, new Map(), () => (i * 0.618034) % 1) === "b") n++;
+      return n;
+    };
+    expect(errors("pip")).toBeGreaterThan(errors("olive"));
+    expect(errors("olive")).toBeGreaterThan(errors("baroness"));
+    expect(errors("kraken")).toBe(0);
+  });
+  it("have different tastes: attackers want the check, turtles want to castle", () => {
+    const c = new Chess("r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 2 3");
+    const a = appeal(c, "attacker");
+    const t = appeal(c, "turtle");
+    expect(a.get("c4f7")!).toBeGreaterThan(t.get("c4f7")!);
+    expect(t.get("e1g1")!).toBeGreaterThan(a.get("e1g1")!);
+  });
+});
+
+describe("engine output and review", () => {
+  it("reads scores and skips bounds", () => {
+    expect(parseInfo("info depth 9 multipv 2 score mate -3 nodes 1 pv e2e4 e7e5")).toMatchObject({
+      multipv: 2,
+      score: { type: "mate", value: -3 },
+      pv: ["e2e4", "e7e5"],
+    });
+    expect(parseInfo("info depth 9 score cp 15 upperbound nodes 1 pv d2d4")).toBeNull();
+    expect(toCp({ type: "mate", value: 1 })).toBeGreaterThan(toCp({ type: "mate", value: 5 }));
+    expect(winChance({ type: "cp", value: 0 })).toBe(0.5);
+  });
+  it("grades moves and turns my blunders into puzzles", () => {
+    const note = (drop: number, best: string) => ({
+      drop,
+      best,
+      score: { type: "cp" as const, value: 0 },
+    });
+    expect(gradeOf(note(0.2, "x"), "y")).toBe("blunder");
+    expect(gradeOf(note(0.2, "x"), "x")).toBe("best");
+    const game = { id: "g", color: "b", moves: ["f2f3", "a7a6", "g2g4", "a6a5"] } as GameRecord;
+    const notes = [note(0.3, "e2e4"), note(0, "a7a6"), note(0.4, "e2e4"), note(0.5, "e7e5")];
+    const cards = mistakesToCards(game, notes, 1100);
+    expect(cards).toHaveLength(1);
+    expect(cards[0].moves).toEqual(["g2g4", "e7e5"]);
+    expect(accuracy(notes, 1)!).toBeLessThan(100);
+  });
+});
+
+describe("shuffled start and themes", () => {
+  it("follows the Chess960 rules", () => {
+    for (let i = 0; i < 200; i++) {
+      const fen = shuffledFen();
+      const row = fen.split("/")[0];
+      const bishops = [row.indexOf("b"), row.lastIndexOf("b")];
+      expect((bishops[0] + bishops[1]) % 2).toBe(1);
+      expect(row.indexOf("r")).toBeLessThan(row.indexOf("k"));
+      expect(row.indexOf("k")).toBeLessThan(row.lastIndexOf("r"));
+      expect(new Chess(fen).moves().length).toBeGreaterThan(0);
+    }
+  });
+  it("has presets that only use real parts", () => {
+    for (const { style } of PRESETS) {
+      expect(BOARDS.some((b) => b.id === style.board)).toBe(true);
+      expect(FINISHES.some((b) => b.id === style.finish)).toBe(true);
+      expect(PIECE_SETS.some((b) => b.id === style.pieces)).toBe(true);
+      expect(ROOMS.some((b) => b.id === style.room)).toBe(true);
+    }
+  });
+});

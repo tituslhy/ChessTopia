@@ -1,0 +1,216 @@
+import { useRef, useState } from "react";
+import { Board, boardStyle } from "../components/Board";
+import { Piece } from "../components/Piece";
+import { Icon, Toggle } from "../components/ui";
+import { getState, readSave, setState, useStore, type Settings } from "../lib/store";
+import {
+  boardTheme,
+  BOARDS,
+  FINISHES,
+  PIECE_SETS,
+  PRESETS,
+  roomTheme,
+  ROOMS,
+  shuffleStyle,
+  type Style,
+} from "../lib/themes";
+import { dayKey } from "../lib/time";
+
+const DEMO = "r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4";
+
+function Swatch({ style }: { style: Style }) {
+  const tex = boardTheme(style.board).texture;
+  return (
+    <span className="mini" style={boardStyle(style)} data-texture={tex}>
+      <Piece type="n" color="w" set={style.pieces} finish={style.finish} />
+      <Piece type="k" color="b" set={style.pieces} finish={style.finish} />
+      <Piece type="q" color="b" set={style.pieces} finish={style.finish} />
+      <Piece type="p" color="w" set={style.pieces} finish={style.finish} />
+    </span>
+  );
+}
+
+export function StylePage() {
+  const style = useStore((s) => s.style);
+  const settings = useStore((s) => s.settings);
+  const set = (patch: Partial<Style>) =>
+    setState((s) => ({ ...s, style: { ...s.style, ...patch } }));
+  const same = (a: Style, b: Style) =>
+    a.board === b.board && a.pieces === b.pieces && a.finish === b.finish && a.room === b.room;
+  const option = (
+    id: string,
+    name: string,
+    on: boolean,
+    patch: Partial<Style>,
+    body: React.ReactNode,
+  ) => (
+    <button key={id} className="swatch" aria-pressed={on} onClick={() => set(patch)}>
+      {body}
+      <span>{name}</span>
+    </button>
+  );
+
+  return (
+    <div className="split styler">
+      <div className="stage">
+        <Board fen={DEMO} movable={null} lastMove={["d1", "h5"]} label="Preview" />
+      </div>
+      <div className="side">
+        <h1>Make it yours</h1>
+        <button className="primary" onClick={() => set(shuffleStyle())}>
+          <Icon name="dice" /> Shuffle everything
+        </button>
+        <h2>Ready-made</h2>
+        <div className="swatches">
+          {PRESETS.map((p) =>
+            option(p.name, p.name, same(p.style, style), p.style, <Swatch style={p.style} />),
+          )}
+        </div>
+        <h2>Board</h2>
+        <div className="swatches">
+          {BOARDS.map((b) =>
+            option(
+              b.id,
+              b.name,
+              style.board === b.id,
+              { board: b.id },
+              <span
+                className="mini"
+                style={boardStyle({ board: b.id })}
+                data-texture={b.texture}
+              />,
+            ),
+          )}
+        </div>
+        <h2>Pieces</h2>
+        <div className="swatches">
+          {PIECE_SETS.map((p) =>
+            option(
+              p.id,
+              p.name,
+              style.pieces === p.id,
+              { pieces: p.id },
+              <Swatch style={{ ...style, pieces: p.id }} />,
+            ),
+          )}
+        </div>
+        <h2>Piece colours</h2>
+        <div className="swatches">
+          {FINISHES.map((f) =>
+            option(
+              f.id,
+              f.name,
+              style.finish === f.id,
+              { finish: f.id },
+              <Swatch style={{ ...style, finish: f.id }} />,
+            ),
+          )}
+        </div>
+        <h2>Room</h2>
+        <div className="swatches">
+          {ROOMS.map((r) =>
+            option(
+              r.id,
+              r.name,
+              style.room === r.id,
+              { room: r.id },
+              <span className="roomlet" style={roomTheme(r.id).vars as React.CSSProperties}>
+                <i />
+                <b />
+              </span>,
+            ),
+          )}
+        </div>
+        <SettingsPanel settings={settings} />
+        <Backup />
+      </div>
+    </div>
+  );
+}
+
+function SettingsPanel({ settings }: { settings: Settings }) {
+  const set = (patch: Partial<Settings>) =>
+    setState((s) => ({ ...s, settings: { ...s.settings, ...patch } }));
+  return (
+    <section className="panel toggles">
+      <h2>Feel</h2>
+      <Toggle label="Sounds" on={settings.sound} onChange={(v) => set({ sound: v })} />
+      <Toggle label="Pieces slide" on={settings.animate} onChange={(v) => set({ animate: v })} />
+      <Toggle
+        label="Show where a piece can go"
+        on={settings.legalDots}
+        onChange={(v) => set({ legalDots: v })}
+      />
+      <Toggle
+        label="Letters and numbers on the board"
+        on={settings.coordinates}
+        onChange={(v) => set({ coordinates: v })}
+      />
+      <Toggle
+        label="Always promote to a queen"
+        on={settings.autoQueen}
+        onChange={(v) => set({ autoQueen: v })}
+      />
+      <label className="slider">
+        Puzzles a day <output>{settings.dailyGoal}</output>
+        <input
+          type="range"
+          min="3"
+          max="50"
+          value={settings.dailyGoal}
+          onChange={(e) => set({ dailyGoal: Number(e.target.value) })}
+        />
+      </label>
+    </section>
+  );
+}
+
+function Backup() {
+  const file = useRef<HTMLInputElement>(null);
+  const [message, setMessage] = useState("");
+  const save = () => {
+    const url = URL.createObjectURL(
+      new Blob([JSON.stringify(getState())], { type: "application/json" }),
+    );
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `chesstopia-${dayKey()}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  const restore = async (f: File) => {
+    const next = readSave(await f.text());
+    if (!next) return setMessage("That file isn't a ChessTopia backup. Nothing was changed.");
+    setState(() => next);
+    setMessage("Restored.");
+  };
+  return (
+    <section className="panel">
+      <h2>Your data</h2>
+      <p>
+        Ratings, games and puzzles live on this device only. Save a file now and then, or to move to
+        another phone. Restoring replaces what's here.
+      </p>
+      <div className="row">
+        <button className="quiet" onClick={save}>
+          Save a backup
+        </button>
+        <button className="quiet" onClick={() => file.current?.click()}>
+          Restore a backup
+        </button>
+      </div>
+      <input
+        ref={file}
+        type="file"
+        accept="application/json,.json"
+        hidden
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = "";
+          if (f) void restore(f);
+        }}
+      />
+      {message && <p role="status">{message}</p>}
+    </section>
+  );
+}

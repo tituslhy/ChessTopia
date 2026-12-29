@@ -1,0 +1,58 @@
+export type Pool = "bullet" | "blitz" | "rapid" | "classical";
+export const POOLS: Pool[] = ["bullet", "blitz", "rapid", "classical"];
+export const POOL_NAMES: Record<Pool, string> = {
+  bullet: "Bullet",
+  blitz: "Blitz",
+  rapid: "Rapid",
+  classical: "Classical",
+};
+
+/** Minutes and seconds of increment. `null` means no clock. */
+export type TimeControl = { min: number; inc: number } | null;
+
+export const PRESETS: { min: number; inc: number }[] = [
+  { min: 1, inc: 0 },
+  { min: 2, inc: 1 },
+  { min: 3, inc: 0 },
+  { min: 3, inc: 2 },
+  { min: 5, inc: 0 },
+  { min: 5, inc: 3 },
+  { min: 10, inc: 0 },
+  { min: 10, inc: 5 },
+  { min: 15, inc: 10 },
+  { min: 30, inc: 0 },
+  { min: 30, inc: 20 },
+];
+
+/** Same buckets Lichess uses: the time you'd have for a 40-move game. */
+export function poolFor(tc: TimeControl): Pool {
+  if (!tc) return "classical";
+  const seconds = tc.min * 60 + tc.inc * 40;
+  if (seconds < 180) return "bullet";
+  if (seconds < 480) return "blitz";
+  if (seconds < 1500) return "rapid";
+  return "classical";
+}
+
+export const tcLabel = (tc: TimeControl) => (tc ? `${tc.min}+${tc.inc}` : "No clock");
+
+export function clockText(ms: number): string {
+  const left = Math.max(0, ms);
+  if (left < 10_000) return `0:0${(Math.floor(left / 100) / 10).toFixed(1)}`;
+  const s = Math.ceil(left / 1000);
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const ss = String(s % 60).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
+}
+
+/** How long a bot pretends to think, so it feels like an opponent and not a vending machine. */
+export function botThinkMs(tc: TimeControl, leftMs: number, ply: number, roll: number): number {
+  if (!tc) return 500 + roll * 1300;
+  const share = leftMs / 45 + tc.inc * 600;
+  const pace = ply < 10 ? 0.35 : 0.4 + roll * 1.1;
+  return Math.max(120, Math.min(4500, share * pace));
+}
+
+export const dayKey = (d = new Date()) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;

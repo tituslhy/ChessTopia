@@ -1,0 +1,238 @@
+import { useSyncExternalStore } from "react";
+import { newRating, type Rating } from "./rating";
+import { dayKey, POOLS, type Pool, type TimeControl } from "./time";
+import { DEFAULT_STYLE, type Style } from "./themes";
+import type { Score } from "./uci";
+
+export type RatingKey = Pool | "puzzle";
+export type Side = "w" | "b";
+
+export interface Assists {
+  takebacks: boolean;
+  hints: boolean;
+  evalBar: boolean;
+  coach: boolean;
+}
+
+export interface GameSetup {
+  botId: string;
+  color: Side;
+  tc: TimeControl;
+  rated: boolean;
+  shuffle: boolean;
+  assists: Assists;
+}
+
+export interface MoveNote {
+  /** Win-chance the mover threw away, 0 to 1. */
+  drop: number;
+  best: string;
+  /** White's point of view, after the move. */
+  score: Score;
+}
+
+export interface GameRecord extends GameSetup {
+  id: string;
+  at: number;
+  startFen?: string;
+  moves: string[];
+  result: "win" | "loss" | "draw";
+  reason: string;
+  botRating: number;
+  ratingAfter?: number;
+  delta?: number;
+  review?: MoveNote[];
+}
+
+export interface LiveGame extends GameSetup {
+  id: string;
+  at: number;
+  startFen?: string;
+  moves: string[];
+  /** Time left at the start of the current turn, in milliseconds. */
+  clocks: { w: number; b: number };
+}
+
+/** A position to come back to, on a widening schedule. */
+export interface RetryCard {
+  id: string;
+  fen: string;
+  moves: string[];
+  rating: number;
+  themes: string[];
+  source: "puzzle" | "game";
+  step: number;
+  due: number;
+}
+
+export interface Settings {
+  sound: boolean;
+  coordinates: boolean;
+  legalDots: boolean;
+  animate: boolean;
+  autoQueen: boolean;
+  autoNext: boolean;
+  dailyGoal: number;
+}
+
+export interface State {
+  v: 1;
+  welcomed: boolean;
+  ratings: Record<RatingKey, Rating & { at: number; games: number }>;
+  history: { t: number; key: RatingKey; r: number }[];
+  games: GameRecord[];
+  live: LiveGame | null;
+  lastSetup: GameSetup;
+  puzzles: {
+    seen: string[];
+    themes: Record<string, [solved: number, tried: number]>;
+    days: Record<string, [solved: number, tried: number]>;
+    retry: RetryCard[];
+    rushBest: number;
+    daily: Record<string, boolean>;
+    run: number;
+    bestRun: number;
+  };
+  style: Style;
+  settings: Settings;
+}
+
+const KEY = "chesstopia.v1";
+
+export const PRACTICE: Assists = { takebacks: true, hints: true, evalBar: true, coach: true };
+export const NO_HELP: Assists = { takebacks: false, hints: false, evalBar: false, coach: false };
+
+export function initialState(start = 1000, rd = 350): State {
+  const entry = () => ({ ...newRating(start, rd), at: Date.now(), games: 0 });
+  return {
+    v: 1,
+    welcomed: false,
+    ratings: {
+      bullet: entry(),
+      blitz: entry(),
+      rapid: entry(),
+      classical: entry(),
+      puzzle: entry(),
+    },
+    history: [],
+    games: [],
+    live: null,
+    lastSetup: {
+      botId: "bruno",
+      color: "w",
+      tc: { min: 10, inc: 0 },
+      rated: true,
+      shuffle: false,
+      assists: PRACTICE,
+    },
+    puzzles: {
+      seen: [],
+      themes: {},
+      days: {},
+      retry: [],
+      rushBest: 0,
+      daily: {},
+      run: 0,
+      bestRun: 0,
+    },
+    style: DEFAULT_STYLE,
+    settings: {
+      sound: true,
+      coordinates: true,
+      legalDots: true,
+      animate: true,
+      autoQueen: false,
+      autoNext: false,
+      dailyGoal: 10,
+    },
+  };
+}
+
+/** Fill in anything an older or partial save is missing, and refuse things that aren't saves. */
+export function readSave(text: string | null): State | null {
+  if (!text) return null;
+  try {
+    const raw = JSON.parse(text) as Partial<State>;
+    if (raw?.v !== 1 || typeof raw.ratings !== "object" || !Array.isArray(raw.games)) return null;
+    const base = initialState();
+    return {
+      ...base,
+      ...raw,
+      ratings: { ...base.ratings, ...raw.ratings },
+      puzzles: { ...base.puzzles, ...raw.puzzles },
+      settings: { ...base.settings, ...raw.settings },
+      style: { ...base.style, ...raw.style },
+      lastSetup: { ...base.lastSetup, ...raw.lastSetup },
+    };
+  } catch {
+    return null;
+  }
+}
+
+let state: State =
+  (typeof localStorage === "undefined" ? null : readSave(localStorage.getItem(KEY))) ??
+  initialState();
+const listeners = new Set<() => void>();
+let saveFailed = false;
+
+const emit = () => listeners.forEach((l) => l());
+
+export function getState(): State {
+  return state;
+}
+
+export function setState(change: (s: State) => State) {
+  state = change(state);
+  if (typeof localStorage !== "undefined") {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(state));
+      saveFailed = false;
+    } catch {
+      saveFailed = true;
+    }
+  }
+  emit();
+}
+
+export const didSaveFail = () => saveFailed;
+
+if (typeof window !== "undefined") {
+  // Another tab saved: take its version so two tabs never overwrite each other's results.
+  window.addEventListener("storage", (e) => {
+    if (e.key !== KEY) return;
+    const next = readSave(e.newValue);
+    if (next) {
+      state = next;
+      emit();
+    }
+  });
+}
+
+export function useStore<T>(select: (s: State) => T): T {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    () => select(state),
+  );
+}
+
+export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+/** Days in a row, ending today or yesterday, with at least one puzzle or game. */
+export function streak(s: State, today = new Date()): number {
+  const active = new Set(Object.keys(s.puzzles.days));
+  s.games.forEach((g) => active.add(dayKey(new Date(g.at))));
+  const d = new Date(today);
+  if (!active.has(dayKey(d))) d.setDate(d.getDate() - 1);
+  let n = 0;
+  while (active.has(dayKey(d))) {
+    n++;
+    d.setDate(d.getDate() - 1);
+  }
+  return n;
+}
+
+export const strongestPool = (s: State): Pool =>
+  POOLS.reduce((a, b) => (s.ratings[b].games > s.ratings[a].games ? b : a), "rapid" as Pool);

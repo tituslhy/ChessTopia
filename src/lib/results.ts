@@ -1,0 +1,175 @@
+import { Chess } from "chess.js";
+import { botById } from "./bots";
+import { afterBreak, updateRating } from "./rating";
+import { dayKey, poolFor } from "./time";
+import type { GameRecord, LiveGame, RatingKey, RetryCard, State } from "./store";
+
+/** Bots don't have good and bad days, so their ratings carry little uncertainty. */
+export const BOT_RD = 50;
+const DAY = 86_400_000;
+export const RETRY_DAYS = [1, 3, 7, 21];
+
+export function currentRating(s: State, key: RatingKey, now = Date.now()) {
+  const entry = s.ratings[key];
+  return { ...entry, ...afterBreak(entry, (now - entry.at) / DAY) };
+}
+
+function rate(
+  s: State,
+  key: RatingKey,
+  them: { r: number; rd: number },
+  score: number,
+  now: number,
+) {
+  const before = currentRating(s, key, now);
+  const after = updateRating(before, them, score);
+  const entry = { ...after, at: now, games: before.games + 1 };
+  return {
+    delta: Math.round(after.r) - Math.round(before.r),
+    after: Math.round(after.r),
+    state: {
+      ...s,
+      ratings: { ...s.ratings, [key]: entry },
+      history: [...s.history, { t: now, key, r: Math.round(after.r) }].slice(-4000),
+    } satisfies State,
+  };
+}
+
+const SCORE = { win: 1, draw: 0.5, loss: 0 } as const;
+
+export function finishGame(
+  s: State,
+  live: LiveGame,
+  result: GameRecord["result"],
+  reason: string,
+  now = Date.now(),
+): State {
+  const bot = botById(live.botId);
+  const record: GameRecord = {
+    id: live.id,
+    botId: live.botId,
+    color: live.color,
+    tc: live.tc,
+    rated: live.rated,
+    shuffle: live.shuffle,
+    assists: live.assists,
+    startFen: live.startFen,
+    moves: live.moves,
+    at: now,
+    result,
+    reason,
+    botRating: bot.rating,
+  };
+  let next = s;
+  if (live.rated) {
+    const rated = rate(s, poolFor(live.tc), { r: bot.rating, rd: BOT_RD }, SCORE[result], now);
+    next = rated.state;
+    record.delta = rated.delta;
+    record.ratingAfter = rated.after;
+  }
+  return { ...next, live: null, games: [record, ...next.games].slice(0, 400) };
+}
+
+export interface PuzzleLike {
+  id: string;
+  fen: string;
+  moves: string[];
+  rating: number;
+  themes: string[];
+}
+
+export function recordPuzzle(
+  s: State,
+  p: PuzzleLike,
+  solved: boolean,
+  opts: { rated: boolean },
+  now = Date.now(),
+): { state: State; delta: number } {
+  let next = s;
+  let delta = 0;
+  if (opts.rated) {
+    const r = rate(s, "puzzle", { r: p.rating, rd: 80 }, solved ? 1 : 0, now);
+    next = r.state;
+    delta = r.delta;
+  }
+  const bump = (e?: [number, number]): [number, number] => [
+    (e?.[0] ?? 0) + (solved ? 1 : 0),
+    (e?.[1] ?? 0) + 1,
+  ];
+  const z = next.puzzles;
+  const day = dayKey(new Date(now));
+  const themes = { ...z.themes };
+  p.themes.forEach((t) => (themes[t] = bump(themes[t])));
+  const run = solved ? z.run + 1 : 0;
+  const hasCard = z.retry.some((c) => c.id === p.id);
+  const retry =
+    solved || hasCard
+      ? z.retry
+      : [...z.retry, { ...p, source: "puzzle" as const, step: 0, due: now + DAY * RETRY_DAYS[0] }];
+  return {
+    delta,
+    state: {
+      ...next,
+      puzzles: {
+        ...z,
+        seen: z.seen.includes(p.id) ? z.seen : [...z.seen, p.id].slice(-20000),
+        themes,
+        days: { ...z.days, [day]: bump(z.days[day]) },
+        retry: retry.slice(-500),
+        run,
+        bestRun: Math.max(z.bestRun, run),
+      },
+    },
+  };
+}
+
+/** Right answer: see it again later, further out each time. Wrong answer: back to tomorrow. */
+export function reviewCard(s: State, id: string, solved: boolean, now = Date.now()): State {
+  const retry = s.puzzles.retry.flatMap((c) => {
+    if (c.id !== id) return [c];
+    const step = solved ? c.step + 1 : 0;
+    if (step >= RETRY_DAYS.length) return [];
+    return [{ ...c, step, due: now + DAY * RETRY_DAYS[step] }];
+  });
+  return { ...s, puzzles: { ...s.puzzles, retry } };
+}
+
+export function addCards(s: State, cards: RetryCard[]): State {
+  const have = new Set(s.puzzles.retry.map((c) => c.id));
+  const fresh = cards.filter((c) => !have.has(c.id));
+  return { ...s, puzzles: { ...s.puzzles, retry: [...s.puzzles.retry, ...fresh].slice(-500) } };
+}
+
+/** How a finished board ended, from the player's side. */
+export function verdict(
+  game: Chess,
+  me: "w" | "b",
+): { result: GameRecord["result"]; reason: string } | null {
+  if (!game.isGameOver()) return null;
+  if (game.isCheckmate()) {
+    return game.turn() === me
+      ? { result: "loss", reason: "Checkmate" }
+      : { result: "win", reason: "Checkmate" };
+  }
+  const reason = game.isStalemate()
+    ? "Stalemate"
+    : game.isThreefoldRepetition()
+      ? "Threefold repetition"
+      : game.isInsufficientMaterial()
+        ? "Not enough pieces to mate"
+        : "Fifty-move rule";
+  return { result: "draw", reason };
+}
+
+/** Running out of time is only a loss if the other side could still give mate. */
+export function flagVerdict(game: Chess, loser: "w" | "b", me: "w" | "b") {
+  const winner = loser === "w" ? "b" : "w";
+  const army = game
+    .board()
+    .flat()
+    .filter((p) => p && p.color === winner && p.type !== "k")
+    .map((p) => p!.type);
+  const canMate = army.length > 1 || army.some((t) => t === "p" || t === "r" || t === "q");
+  if (!canMate) return { result: "draw" as const, reason: "Time ran out, but no mating material" };
+  return { result: loser === me ? ("loss" as const) : ("win" as const), reason: "Time ran out" };
+}
