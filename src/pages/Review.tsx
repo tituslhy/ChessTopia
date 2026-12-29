@@ -19,6 +19,7 @@ import { go } from "../lib/router";
 import { setState, useStore, type GameRecord } from "../lib/store";
 import { winChance } from "../lib/uci";
 import { Chess } from "chess.js";
+import { useArrowKeys } from "../lib/useLookBack";
 import { MoveList, sanList } from "./Game";
 
 const SAY: Record<Grade, string> = {
@@ -70,15 +71,7 @@ function ReviewGame({ game }: { game: GameRecord }) {
     return () => abort.abort();
   }, [game.id, notes === undefined, attempt]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).closest(".board, input")) return;
-      if (e.key === "ArrowLeft") setPly((p) => Math.max(0, p - 1));
-      if (e.key === "ArrowRight") setPly((p) => Math.min(game.moves.length, p + 1));
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [game.moves.length]);
+  useArrowKeys((by) => setPly((p) => Math.max(0, Math.min(game.moves.length, p + by))));
 
   const grades = notes?.map((n, i) => gradeOf(n, game.moves[i]));
   const mySide = game.color === "w" ? 0 : 1;

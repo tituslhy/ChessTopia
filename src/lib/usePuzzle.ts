@@ -9,10 +9,12 @@ export type Phase = "intro" | "solve" | "reply" | "solved" | "shown";
  * Walks one puzzle: the opponent's move plays first, then you find the answers.
  * `onVerdict` fires once, on the first wrong move or on solving it clean.
  */
-export function usePuzzle(p: PuzzleLike, onVerdict: (solved: boolean) => void) {
+export function usePuzzle(p: PuzzleLike, onVerdict: (solved: boolean, ms: number) => void) {
   const [ply, setPly] = useState(0);
   const [phase, setPhase] = useState<Phase>("intro");
-  const [miss, setMiss] = useState<{ sq: string; n: number } | null>(null);
+  const [missed, setMissed] = useState(false);
+  /** A wrong move, left on the board until you take it back. */
+  const [wrong, setWrong] = useState<{ fen: string; move: string } | null>(null);
   const [mateFen, setMateFen] = useState<{ fen: string; move: string } | null>(null);
   const judged = useRef(false);
   const verdictRef = useRef(onVerdict);
@@ -26,11 +28,44 @@ export function usePuzzle(p: PuzzleLike, onVerdict: (solved: boolean) => void) {
   }, [p]);
   const me = fens[1].split(" ")[1] as "w" | "b";
 
-  const judge = useCallback((ok: boolean) => {
-    if (judged.current) return;
-    judged.current = true;
-    verdictRef.current(ok);
+  // Your thinking time: from the opponent's first move to your verdict, but only while
+  // the app is on screen, so a train change or a phone call doesn't cost you.
+  const watch = useRef({ total: 0, since: null as number | null });
+  const [verdict, setVerdict] = useState<{ solved: boolean; ms: number } | null>(null);
+  const started = phase !== "intro";
+  const elapsed = useCallback(() => {
+    const { total, since } = watch.current;
+    return total + (since === null ? 0 : performance.now() - since);
   }, []);
+  useEffect(() => {
+    if (!started || verdict) return;
+    const w = watch.current;
+    const pause = () => {
+      w.total = elapsed();
+      w.since = null;
+    };
+    const sync = () => {
+      pause();
+      if (!document.hidden) w.since = performance.now();
+    };
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      document.removeEventListener("visibilitychange", sync);
+      pause();
+    };
+  }, [started, verdict, elapsed]);
+
+  const judge = useCallback(
+    (solved: boolean) => {
+      if (judged.current) return;
+      judged.current = true;
+      const ms = elapsed();
+      setVerdict({ solved, ms });
+      verdictRef.current(solved, ms);
+    },
+    [elapsed],
+  );
 
   const advance = useCallback(
     (to: number) => {
@@ -52,7 +87,7 @@ export function usePuzzle(p: PuzzleLike, onVerdict: (solved: boolean) => void) {
       const t = setTimeout(() => {
         advance(ply + 1);
         setPhase("solve");
-      }, 380);
+      }, 500);
       return () => clearTimeout(t);
     }
     if (phase === "shown" && ply < p.moves.length) {
@@ -63,18 +98,19 @@ export function usePuzzle(p: PuzzleLike, onVerdict: (solved: boolean) => void) {
 
   const move = useCallback(
     (uci: string) => {
-      if (phase !== "solve") return;
+      if (phase !== "solve" || wrong) return;
       const c = new Chess(fens[ply]);
       const made = c.move(uci);
       const right = uci === p.moves[ply];
       // Any checkmate wins, even if it isn't the one in the book.
       if (!right && !c.isCheckmate()) {
         play("wrong");
-        setMiss((m) => ({ sq: made.to, n: (m?.n ?? 0) + 1 }));
+        setWrong({ fen: c.fen(), move: uci });
+        setMissed(true);
         judge(false);
         return;
       }
-      setMiss(null);
+      setMissed(false);
       if (right) advance(ply + 1);
       else {
         playMove(made.san);
@@ -86,24 +122,41 @@ export function usePuzzle(p: PuzzleLike, onVerdict: (solved: boolean) => void) {
         judge(true);
       } else setPhase("reply");
     },
-    [phase, fens, ply, p, judge, advance],
+    [phase, wrong, fens, ply, p, judge, advance],
   );
 
   const reveal = useCallback(() => {
     judge(false);
-    setMiss(null);
+    setWrong(null);
+    setMissed(false);
     setPhase("shown");
   }, [judge]);
+  const retry = useCallback(() => setWrong(null), []);
 
-  const last = mateFen?.move ?? (ply > 0 ? p.moves[ply - 1] : null);
+  const played = p.moves.slice(0, ply);
+  const seen = fens.slice(0, ply + 1);
+  const extra = wrong ?? mateFen;
+  if (extra) {
+    played.push(extra.move);
+    seen.push(extra.fen);
+  }
   return {
-    fen: mateFen?.fen ?? fens[ply],
+    /** Every position so far, and the moves between them. The last one is the live board. */
+    seen,
+    played,
     me,
     phase,
-    miss,
+    /** Your last try was wrong, whether or not it's still on the board. */
+    missed,
+    wrong: wrong !== null,
+    /** You've found at least one move, and there are more to come. */
+    onTrack: ply > 1 && !missed && (phase === "solve" || phase === "reply"),
     finished: phase === "solved" || (phase === "shown" && ply >= p.moves.length),
-    last: last ? ([last.slice(0, 2), last.slice(2, 4)] as [string, string]) : null,
+    elapsed,
+    started,
+    verdict,
     move,
     reveal,
+    retry,
   };
 }

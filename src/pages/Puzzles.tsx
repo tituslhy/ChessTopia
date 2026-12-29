@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { PuzzleBoard, sideToMove } from "../components/PuzzleBoard";
-import { Chips, Delta, Icon, Toggle } from "../components/ui";
+import { PuzzleBoard, PuzzleHelp, PuzzleTimer, sideToMove } from "../components/PuzzleBoard";
+import { Chips, Delta, Toggle } from "../components/ui";
 import { loadBand, loadIndex, pickPuzzle, THEME_GROUPS, THEME_LABELS } from "../lib/puzzles";
 import { recordPuzzle, reviewCard, type PuzzleLike } from "../lib/results";
 import { go } from "../lib/router";
@@ -101,9 +101,9 @@ function Trainer({ theme }: { theme?: string }) {
   }, [status]);
 
   const verdict = useCallback(
-    (ok: boolean) => {
+    (ok: boolean, ms: number) => {
       if (!puzzle) return;
-      const r = recordPuzzle(getState(), puzzle, ok, { rated: !theme });
+      const r = recordPuzzle(getState(), puzzle, ok, { rated: !theme, ms });
       setState(() => r.state);
       if (!theme) setDelta(r.delta);
     },
@@ -128,25 +128,28 @@ function Trainer({ theme }: { theme?: string }) {
                       : "Solved"
                     : p.phase === "shown"
                       ? "Here's the idea"
-                      : p.miss
+                      : p.missed
                         ? "Not that one"
-                        : `${sideToMove(p.me)} to move`}
+                        : p.onTrack
+                          ? "Good move!"
+                          : `${sideToMove(p.me)} to move`}
                 </h1>
                 <p>
                   {p.finished
                     ? themeText(puzzle) || "Nicely spotted."
-                    : p.miss
-                      ? "Try again. What does your opponent want to do next?"
-                      : theme
-                        ? `Theme: ${THEME_LABELS[theme] ?? theme}`
-                        : "Find the best line."}
+                    : p.missed
+                      ? "What does your opponent want to do next?"
+                      : p.onTrack
+                        ? "There's more. Find the next one."
+                        : theme
+                          ? `Theme: ${THEME_LABELS[theme] ?? theme}`
+                          : "Find the best line."}
                 </p>
+                {!theme && <PuzzleTimer p={p} puzzle={puzzle} />}
                 {p.finished ? (
                   <NextButton auto={autoNext && p.phase === "solved"} onNext={() => void next()} />
                 ) : (
-                  <button className="quiet" onClick={p.reveal} disabled={p.phase === "shown"}>
-                    <Icon name="bulb" /> Show me
-                  </button>
+                  <PuzzleHelp p={p} />
                 )}
               </section>
               <section className="panel stats">
@@ -377,7 +380,15 @@ function Retry() {
       >
         {(p) => (
           <section className="panel lead">
-            <h1>{p.finished ? "Filed away" : `${sideToMove(p.me)} to move`}</h1>
+            <h1>
+              {p.finished
+                ? "Filed away"
+                : p.missed
+                  ? "Not that one"
+                  : p.onTrack
+                    ? "Good move! What's next?"
+                    : `${sideToMove(p.me)} to move`}
+            </h1>
             <p>
               {card.source === "game"
                 ? "This is from your own game. You played something else. What should it have been?"
@@ -397,9 +408,7 @@ function Retry() {
                 {due.length ? "Next" : "Finish"}
               </button>
             ) : (
-              <button className="quiet" onClick={p.reveal}>
-                <Icon name="bulb" /> Show me
-              </button>
+              <PuzzleHelp p={p} />
             )}
           </section>
         )}

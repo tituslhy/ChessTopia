@@ -4,7 +4,11 @@ import { boardTheme, type Style } from "../lib/themes";
 import { useStore } from "../lib/store";
 import { Piece, type PieceType } from "./Piece";
 
-export type Arrow = { from: string; to: string; kind: "hint" | "best" | "bad" };
+export type Arrow = { from: string; to: string; kind: "hint" | "best" | "bad" | "mine" };
+
+/** A right-click, or Ctrl+click, which is the same thing on a Mac. */
+export const isRightClick = (e: { button: number; ctrlKey: boolean }) =>
+  e.button === 2 || (e.button === 0 && e.ctrlKey);
 
 interface Props {
   fen: string;
@@ -14,7 +18,7 @@ interface Props {
   onMove?: (uci: string) => void;
   lastMove?: [string, string] | null;
   arrows?: Arrow[];
-  marks?: Record<string, "good" | "bad" | "hint">;
+  marks?: Record<string, "good" | "bad">;
   premoves?: boolean;
   label?: string;
 }
@@ -121,6 +125,9 @@ export function Board({
   const [drag, setDrag] = useState<{ sq: string; x: number; y: number; over: string } | null>(null);
   const press = useRef<{ sq: string; x: number; y: number; wasSelected: boolean } | null>(null);
   const skipSlide = useRef(false);
+  /** Arrows you've drawn to think with. One that starts and ends on a square is a ring. */
+  const [drawn, setDrawn] = useState<Arrow[]>([]);
+  const [aim, setAim] = useState<Arrow | null>(null);
 
   if (tracked.fen !== fen) {
     setTracked({ fen, pieces: track(tracked.pieces, readFen(fen), () => counter.current++) });
@@ -128,6 +135,8 @@ export function Board({
     const held = readFen(fen).find((p) => p.sq === selected);
     if (held?.color !== movable) setSelected(null);
     setPromoting(null);
+    // Plans you made while the bot was thinking are still worth seeing after it moves.
+    if (movable === null || fen.split(" ")[1] !== movable) setDrawn([]);
   }
   // Drawn in a fixed order: moving DOM nodes around would cut their slide short.
   const pieces = useMemo(() => [...tracked.pieces].sort((a, b) => a.key - b.key), [tracked]);
@@ -193,9 +202,16 @@ export function Board({
   };
 
   const onPointerDown = (e: React.PointerEvent) => {
-    if (e.button !== 0 || promoting) return;
     const sq = squareFromEvent(e);
-    if (!sq) return;
+    if (!sq || promoting) return;
+    if (isRightClick(e)) {
+      if (press.current) return;
+      setAim({ from: sq, to: sq, kind: "mine" });
+      el.current!.setPointerCapture(e.pointerId);
+      return;
+    }
+    if (e.button !== 0) return;
+    setDrawn([]);
     skipSlide.current = false;
     setCursor(null);
     if (premove) setPremove(null);
@@ -207,6 +223,11 @@ export function Board({
     } else setSelected(null);
   };
   const onPointerMove = (e: React.PointerEvent) => {
+    if (aim) {
+      const to = squareFromEvent(e) ?? aim.from;
+      if (to !== aim.to) setAim({ ...aim, to });
+      return;
+    }
     const p = press.current;
     if (!p) return;
     if (!drag && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 5) return;
@@ -219,6 +240,14 @@ export function Board({
     });
   };
   const onPointerUp = (e: React.PointerEvent) => {
+    if (aim) {
+      const done = { ...aim, to: squareFromEvent(e) ?? aim.from };
+      // Drawing the same one again rubs it out.
+      const same = (a: Arrow) => a.from === done.from && a.to === done.to;
+      setDrawn(drawn.some(same) ? drawn.filter((a) => !same(a)) : [...drawn, done]);
+      setAim(null);
+      return;
+    }
     const p = press.current;
     press.current = null;
     if (!p) return;
@@ -241,7 +270,9 @@ export function Board({
       if (e.key === "Escape") setPromoting(null);
       return;
     }
-    if (step[e.key]) {
+    // Left and right step through the moves (see useLookBack) until the square cursor is out.
+    const stepping = (e.key === "ArrowLeft" || e.key === "ArrowRight") && !cursor;
+    if (step[e.key] && !stepping) {
       e.preventDefault();
       const [x, y] = xy(cursor ?? selected ?? (flipped ? "e7" : "e2"), flipped);
       const clamp = (n: number) => Math.max(0, Math.min(7, n));
@@ -255,6 +286,7 @@ export function Board({
       if (selected && attempt(selected, cursor)) return;
       setSelected(canGrab(cursor) && selected !== cursor ? cursor : null);
     } else if (e.key === "Escape") {
+      setCursor(null);
       setSelected(null);
       setPremove(null);
     }
@@ -267,6 +299,11 @@ export function Board({
   const spoken = cursor
     ? `${cursor}${bySquare.has(cursor) ? `, ${bySquare.get(cursor)!.color === "w" ? "white" : "black"} ${NAMES[bySquare.get(cursor)!.type]}` : ", empty"}${selected && legal.get(selected)?.includes(cursor) ? ", can move here" : ""}`
     : "";
+  const shown = [
+    ...arrows,
+    ...drawn.filter((a) => a.from !== aim?.from || a.to !== aim.to),
+    ...(aim ? [aim] : []),
+  ];
   const targets = selected && settings.legalDots && myTurn ? (legal.get(selected) ?? []) : [];
 
   return (
@@ -277,14 +314,16 @@ export function Board({
         data-texture={theme.texture}
         tabIndex={movable ? 0 : -1}
         role="application"
-        aria-label={`${label}. Use the arrow keys to look around and Enter to pick up and place a piece.`}
+        aria-label={`${label}. Press the up arrow to start moving around the squares, Enter to pick up and place a piece, and Escape to stop. Left and right step through the moves.`}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={() => {
           press.current = null;
           setDrag(null);
+          setAim(null);
         }}
+        onContextMenu={(e) => e.preventDefault()}
         onKeyDown={onKeyDown}
         onBlur={() => setCursor(null)}
       >
@@ -335,12 +374,30 @@ export function Board({
             </div>
           );
         })}
+        {Object.entries(marks).map(([sq, kind]) => (
+          <i key={`b${sq}`} className={`sq stamp ${kind}`} style={at(sq)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="11" />
+              <path d={kind === "bad" ? "M8 8l8 8M16 8l-8 8" : "M7 12.5l3.500 3.500L17 9"} />
+            </svg>
+          </i>
+        ))}
         {cursor && <i className="sq cursor" style={at(cursor)} />}
-        {arrows.length > 0 && (
+        {shown.length > 0 && (
           <svg className="arrows" viewBox="0 0 8 8" aria-hidden="true">
-            {arrows.map((a) => {
+            {shown.map((a) => {
               const [x1, y1] = xy(a.from, flipped).map((n) => n + 0.5);
               const [x2, y2] = xy(a.to, flipped).map((n) => n + 0.5);
+              if (a.from === a.to)
+                return (
+                  <circle
+                    key={a.from + a.to + a.kind}
+                    className="arrow ring"
+                    cx={x1}
+                    cy={y1}
+                    r={0.44}
+                  />
+                );
               const len = Math.hypot(x2 - x1, y2 - y1) || 1;
               const [ux, uy] = [(x2 - x1) / len, (y2 - y1) / len];
               const [bx, by] = [x2 - ux * 0.42, y2 - uy * 0.42];

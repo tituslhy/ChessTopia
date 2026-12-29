@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Board, type Arrow } from "../components/Board";
+import { Board, isRightClick, type Arrow } from "../components/Board";
 import { BotFace } from "../components/BotFace";
 import { Piece, type PieceType } from "../components/Piece";
 import { Delta, Icon } from "../components/ui";
@@ -10,6 +10,7 @@ import { useStore, type GameRecord, type LiveGame } from "../lib/store";
 import { clockText, poolFor, POOL_NAMES, tcLabel } from "../lib/time";
 import { toCp, type Score } from "../lib/uci";
 import { lineFor } from "../lib/banter";
+import { useLookBack } from "../lib/useLookBack";
 import { useChat } from "../lib/useChat";
 import { useGame } from "../lib/useGame";
 import { startGame } from "./Play";
@@ -161,13 +162,11 @@ export function GameScreen({ live }: { live: LiveGame }) {
   const [spin, setSpin] = useState(false);
   const [hint, setHint] = useState<string | null>(null);
   const [sure, setSure] = useState(false);
-  const [viewPly, setViewPly] = useState<number | null>(null);
+  const { at: ply, goTo, browsing } = useLookBack(live.moves.length);
   const [dismissed, setDismissed] = useState(-1);
   const flipped = (live.color === "b") !== spin;
   const sans = useMemo(() => sanList(live.startFen, live.moves), [live.startFen, live.moves]);
   const fens = useMemo(() => positions(live), [live]);
-  const ply = viewPly !== null && viewPly < live.moves.length ? viewPly : live.moves.length;
-  const browsing = ply < live.moves.length;
   const taken = useCaptures(fens[ply], live.startFen);
   const lastUci = live.moves[ply - 1];
   const rating = useStore((s) => Math.round(s.ratings[poolFor(live.tc)].r));
@@ -177,7 +176,6 @@ export function GameScreen({ live }: { live: LiveGame }) {
   useEffect(() => {
     setHint(null);
     setSure(false);
-    setViewPly(null);
   }, [live.moves]);
   useEffect(() => {
     if (!sure) return;
@@ -210,7 +208,10 @@ export function GameScreen({ live }: { live: LiveGame }) {
 
   return (
     <div className="split game">
-      <div className="stage">
+      <div
+        className="stage"
+        onPointerDown={(e) => browsing && !isRightClick(e) && goTo(live.moves.length)}
+      >
         {seat(flipped ? "w" : "b")}
         {assists?.evalBar && <EvalBar score={g.insight?.score} flipped={flipped} />}
         <Board
@@ -269,18 +270,14 @@ export function GameScreen({ live }: { live: LiveGame }) {
         <section className="panel">
           <p className="status" role="status">
             {browsing
-              ? "Looking back. Tap the last move to return."
+              ? "Looking back. Tap the board to return."
               : myTurn
                 ? live.moves.length < 2
                   ? "Your move. The clock starts after both sides have moved."
                   : "Your move"
                 : `${g.bot.name} is thinking`}
           </p>
-          <MoveList
-            sans={sans}
-            at={ply}
-            onPick={(p) => setViewPly(p === live.moves.length ? null : p)}
-          />
+          <MoveList sans={sans} at={ply} onPick={goTo} />
           <div className="controls">
             <a className="quiet leave" href="#/today">
               <Icon name="today" /> Home

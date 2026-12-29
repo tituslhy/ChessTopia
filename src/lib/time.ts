@@ -46,6 +46,12 @@ export function clockText(ms: number): string {
   return h ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
 }
 
+/** Time counting up, such as 0:07. */
+export function watchText(ms: number): string {
+  const s = Math.floor(ms / 1000);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
 /** How long a bot pretends to think, so it feels like an opponent and not a vending machine. */
 export function botThinkMs(tc: TimeControl, leftMs: number, ply: number, roll: number): number {
   if (!tc) return 500 + roll * 1300;

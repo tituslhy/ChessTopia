@@ -2,9 +2,10 @@
 
 A daily chess gym for your phone: puzzles at your level, bots with real personalities, and a rating that counts.
 
-- **Puzzles.** More than 48,000 from Lichess, served at your level. Also drills by theme, a three-minute rush, and a missed pile that comes back after 1, 3, 7 and 21 days.
+- **Puzzles.** More than 48,000 from Lichess, served at your level. Rated ones are timed: beat the target for extra points, or take your time for fewer. Also drills by theme, a three-minute rush, and a missed pile that comes back after 1, 3, 7 and 21 days.
 - **Bots.** 18 opponents in five styles: attackers, turtles, traders, tricksters and all-rounders. They talk a lot of rubbish while they play. Their ratings are [measured](docs/bot-ratings.md), not guessed.
 - **Fair ratings.** Separate Glicko-2 ratings for bullet, blitz, rapid, classical and puzzles. You see what a win, draw or loss is worth before you start.
+- **Look back and plan.** Left and right arrow keys step through the moves on any board. Right-click and drag to draw arrows.
 - **Practice games.** Take backs, hints, a live evaluation and a coach, each on its own switch. They never touch your rating.
 - **Review.** Stockfish finds your mistakes and turns them into puzzles.
 - **Looks.** 12 boards, 6 piece sets, 8 piece colours and 6 rooms, in any mix.

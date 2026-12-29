@@ -4,6 +4,7 @@ import { appeal, BOTS, botById, chooseMove, openingMove } from "../src/lib/bots"
 import { lineFor, momentOf, type Moment } from "../src/lib/banter";
 import { shuffledFen } from "../src/lib/chess960";
 import { afterBreak, newRating, stakes, updateRating, type Rating } from "../src/lib/rating";
+import { paceFactor, targetMs } from "../src/lib/pace";
 import { finishGame, flagVerdict, recordPuzzle, reviewCard, verdict } from "../src/lib/results";
 import { accuracy, gradeOf, mistakesToCards } from "../src/lib/review";
 import {
@@ -112,6 +113,27 @@ describe("results", () => {
     let s = state;
     for (let i = 0; i < 4; i++) s = reviewCard(s, "x", true, now);
     expect(s.puzzles.retry).toHaveLength(0);
+  });
+  it("pays more for a quick solve, less for a slow one, and always something", () => {
+    const p = { id: "x", fen: "", moves: ["a", "b", "c", "d"], rating: 1000, themes: [] };
+    const target = targetMs(p);
+    expect(target).toBe(30_000);
+    const gain = (ms: number, solved = true) =>
+      recordPuzzle(initialState(1000), p, solved, { rated: true, ms }).delta;
+    const plain = recordPuzzle(initialState(1000), p, true, { rated: true }).delta;
+    expect(gain(target)).toBe(plain);
+    expect(gain(5_000)).toBeGreaterThan(plain);
+    expect(gain(60_000)).toBeLessThan(plain);
+    expect(gain(3_600_000)).toBeGreaterThan(0);
+    // Dawdling never makes a miss cost more or less.
+    expect(gain(1_000, false)).toBe(gain(3_600_000, false));
+    expect(paceFactor(0, target)).toBe(1.5);
+    expect(paceFactor(3_600_000, target)).toBe(0.4);
+  });
+  it("sets longer targets for harder and longer puzzles", () => {
+    const t = (rating: number, n: number) => targetMs({ rating, moves: Array(n).fill("") });
+    expect(t(2000, 2)).toBeGreaterThan(t(800, 2));
+    expect(t(1000, 6)).toBeGreaterThan(t(1000, 2));
   });
   it("knows how games end", () => {
     const mate = new Chess("rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3");

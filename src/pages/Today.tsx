@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { BotFace } from "../components/BotFace";
-import { PuzzleBoard, sideToMove } from "../components/PuzzleBoard";
+import { PuzzleBoard, PuzzleHelp, PuzzleTimer, sideToMove } from "../components/PuzzleBoard";
 import { Delta } from "../components/ui";
 import { BOTS, botById, nearestBot, TEMPERAMENTS } from "../lib/bots";
 import { dailyPuzzle, THEME_LABELS } from "../lib/puzzles";
@@ -58,9 +58,9 @@ export function Today() {
   }, [today]);
 
   const verdict = useCallback(
-    (ok: boolean) => {
+    (ok: boolean, ms: number) => {
       if (!puzzle || getState().puzzles.daily[today] !== undefined) return;
-      const r = recordPuzzle(getState(), puzzle, ok, { rated: true });
+      const r = recordPuzzle(getState(), puzzle, ok, { rated: true, ms });
       setDelta(r.delta);
       setState(() => ({
         ...r.state,
@@ -109,19 +109,20 @@ export function Today() {
                       Keep going
                     </button>
                   </>
-                ) : p.miss ? (
+                ) : p.missed ? (
                   <>
                     <p>Not that one. Look for checks, captures and threats, then try again.</p>
-                    <button className="quiet" onClick={p.reveal}>
-                      Show me
-                    </button>
+                    <PuzzleHelp p={p} />
                   </>
+                ) : p.onTrack ? (
+                  <p>Good move! There's more. Find the next one.</p>
                 ) : (
                   <p>
                     {done !== undefined && "You've done today's already, so this one's for fun. "}
                     {sideToMove(p.me)} to move. Find the best line.
                   </p>
                 )}
+                {(done === undefined || delta !== null) && <PuzzleTimer p={p} puzzle={puzzle} />}
               </section>
               {rest()}
             </>

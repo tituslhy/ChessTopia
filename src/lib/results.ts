@@ -1,3 +1,4 @@
+import { paceFactor, targetMs } from "./pace";
 import { Chess } from "chess.js";
 import { botById } from "./bots";
 import { afterBreak, updateRating } from "./rating";
@@ -20,9 +21,13 @@ function rate(
   them: { r: number; rd: number },
   score: number,
   now: number,
+  /** Stretches or shrinks a gain. Losses are never scaled, and a gain is always at least 1. */
+  pace = 1,
 ) {
   const before = currentRating(s, key, now);
   const after = updateRating(before, them, score);
+  if (pace !== 1 && after.r > before.r)
+    after.r = before.r + Math.max(1, (after.r - before.r) * pace);
   const entry = { ...after, at: now, games: before.games + 1 };
   return {
     delta: Math.round(after.r) - Math.round(before.r),
@@ -82,13 +87,15 @@ export function recordPuzzle(
   s: State,
   p: PuzzleLike,
   solved: boolean,
-  opts: { rated: boolean },
+  /** `ms` is the thinking time, which changes what a solve is worth. */
+  opts: { rated: boolean; ms?: number },
   now = Date.now(),
 ): { state: State; delta: number } {
   let next = s;
   let delta = 0;
   if (opts.rated) {
-    const r = rate(s, "puzzle", { r: p.rating, rd: 80 }, solved ? 1 : 0, now);
+    const pace = opts.ms === undefined ? 1 : paceFactor(opts.ms, targetMs(p));
+    const r = rate(s, "puzzle", { r: p.rating, rd: 80 }, solved ? 1 : 0, now, pace);
     next = r.state;
     delta = r.delta;
   }

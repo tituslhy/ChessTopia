@@ -463,8 +463,30 @@ progress::-moz-progress-bar {
 .sq.mark-good {
   background: rgb(50 185 100 / 0.66);
 }
-.sq.mark-hint {
-  background: rgb(70 150 255 / 0.55);
+.sq.stamp {
+  z-index: 4;
+  pointer-events: none;
+}
+.stamp svg {
+  position: absolute;
+  top: 2%;
+  right: 2%;
+  width: 40%;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.45));
+  animation: pop 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+.stamp circle {
+  fill: #d92d20;
+}
+.stamp.good circle {
+  fill: #2e8b45;
+}
+.stamp path {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 .sq.dot::after {
   content: "";
@@ -559,6 +581,15 @@ progress::-moz-progress-bar {
   stroke: #2f86ff;
   fill: #2f86ff;
 }
+.arrow.mine {
+  stroke: #ff8a1f;
+  fill: #ff8a1f;
+}
+.arrow.ring {
+  fill: none;
+  stroke: #ff8a1f;
+  stroke-width: 0.08;
+}
 .arrow.best {
   stroke: #1fa75a;
   fill: #1fa75a;
@@ -595,27 +626,33 @@ progress::-moz-progress-bar {
   background: var(--surface);
   box-shadow: none;
 }
-.shake-1 .board-frame {
-  animation: shake1 0.32s;
+
+/* The clock on a rated puzzle. */
+.pace {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 10px;
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
 }
-.shake-0 .board-frame {
-  animation: shake2 0.32s;
+.pace strong {
+  color: var(--ink);
+  font: 700 1.35rem/1.2 var(--display);
 }
-@keyframes shake1 {
-  25% {
-    transform: translateX(-6px);
-  }
-  60% {
-    transform: translateX(5px);
-  }
+.pace i {
+  flex: 0 0 100%;
+  height: 6px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--line);
 }
-@keyframes shake2 {
-  25% {
-    transform: translateX(-6px);
-  }
-  60% {
-    transform: translateX(5px);
-  }
+.pace b {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: left;
+  transition: transform 0.2s linear;
 }
 
 /* ── Today ──────────────────────────────────────────── */
