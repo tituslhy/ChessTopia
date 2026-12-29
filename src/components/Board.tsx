@@ -120,7 +120,9 @@ export function Board({
   }));
   const [selected, setSelected] = useState<string | null>(null);
   const [promoting, setPromoting] = useState<{ from: string; to: string } | null>(null);
-  const [premove, setPremove] = useState<[string, string] | null>(null);
+  const [premove, setPremove] = useState<{ from: string; to: string; piece?: PieceType } | null>(
+    null,
+  );
   const [cursor, setCursor] = useState<string | null>(null);
   const [drag, setDrag] = useState<{ sq: string; x: number; y: number; over: string } | null>(null);
   const press = useRef<{ sq: string; x: number; y: number; wasSelected: boolean } | null>(null);
@@ -134,7 +136,9 @@ export function Board({
     // Keep hold of a piece you'd already picked up when the bot moved, unless it got taken.
     const held = readFen(fen).find((p) => p.sq === selected);
     if (held?.color !== movable) setSelected(null);
-    setPromoting(null);
+    // The same goes for choosing a promotion: the bot moving mustn't snatch the choice away.
+    const pawn = readFen(fen).find((p) => p.sq === promoting?.from);
+    if (pawn?.type !== "p" || pawn.color !== movable) setPromoting(null);
     // Plans you made while the bot was thinking are still worth seeing after it moves.
     if (movable === null || fen.split(" ")[1] !== movable) setDrawn([]);
   }
@@ -155,6 +159,7 @@ export function Board({
     }
     return map;
   }, [fen]);
+  if (promoting && myTurn && !legal.get(promoting.from)?.includes(promoting.to)) setPromoting(null);
   const checked = useMemo(() => {
     try {
       const c = new Chess(fen);
@@ -171,23 +176,24 @@ export function Board({
     if (!movable || from === to) return false;
     if (!myTurn) {
       if (!premoves) return false;
-      setPremove([from, to]);
-      setSelected(null);
-      return true;
-    }
-    if (!legal.get(from)?.includes(to)) return false;
+    } else if (!legal.get(from)?.includes(to)) return false;
     setSelected(null);
     if (isPromotion(from, to) && !settings.autoQueen) setPromoting({ from, to });
-    else onMove?.(from + to + (isPromotion(from, to) ? "q" : ""));
+    else commit(from, to, isPromotion(from, to) ? "q" : undefined);
     return true;
+  };
+  /** Play the move, or line it up if it isn't our turn yet. */
+  const commit = (from: string, to: string, piece?: PieceType) => {
+    if (myTurn) onMove?.(from + to + (piece ?? ""));
+    else setPremove({ from, to, piece });
   };
 
   // The moment it's our turn, try the move that was lined up.
   useEffect(() => {
     if (!premove || !myTurn) return;
     setPremove(null);
-    const [from, to] = premove;
-    if (legal.get(from)?.includes(to)) onMove?.(from + to + (isPromotion(from, to) ? "q" : ""));
+    const { from, to, piece } = premove;
+    if (legal.get(from)?.includes(to)) onMove?.(from + to + (piece ?? ""));
     // Only a new position should trigger this.
   }, [fen, myTurn]);
 
@@ -203,7 +209,8 @@ export function Board({
 
   const onPointerDown = (e: React.PointerEvent) => {
     const sq = squareFromEvent(e);
-    if (!sq || promoting) return;
+    if (!sq) return;
+    if (promoting) return setPromoting(null);
     if (isRightClick(e)) {
       if (press.current) return;
       setAim({ from: sq, to: sq, kind: "mine" });
@@ -330,9 +337,10 @@ export function Board({
         {lastMove?.map((sq) => (
           <i key={`l${sq}`} className="sq last" style={at(sq)} />
         ))}
-        {premove?.map((sq) => (
-          <i key={`p${sq}`} className="sq pre" style={at(sq)} />
-        ))}
+        {premove &&
+          [premove.from, premove.to].map((sq) => (
+            <i key={`p${sq}`} className="sq pre" style={at(sq)} />
+          ))}
         {selected && <i className="sq sel" style={at(selected)} />}
         {checked && <i className="sq check" style={at(checked)} />}
         {Object.entries(marks).map(([sq, kind]) => (
@@ -382,6 +390,11 @@ export function Board({
             </svg>
           </i>
         ))}
+        {premove?.piece && (
+          <div className="piece ghost" style={at(premove.to)}>
+            <Piece type={premove.piece} color={movable!} set={style.pieces} finish={style.finish} />
+          </div>
+        )}
         {cursor && <i className="sq cursor" style={at(cursor)} />}
         {shown.length > 0 && (
           <svg className="arrows" viewBox="0 0 8 8" aria-hidden="true">
@@ -430,7 +443,7 @@ export function Board({
                 aria-label={NAMES[t]}
                 onClick={() => {
                   setPromoting(null);
-                  onMove?.(promoting.from + promoting.to + t);
+                  commit(promoting.from, promoting.to, t);
                 }}
               >
                 <Piece type={t} color={movable!} set={style.pieces} finish={style.finish} />

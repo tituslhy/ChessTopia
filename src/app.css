@@ -543,6 +543,12 @@ progress::-moz-progress-bar {
   transition: transform 0.19s cubic-bezier(0.25, 0.8, 0.35, 1);
   will-change: transform;
 }
+/* The piece a lined-up promotion will turn into. */
+.piece.ghost {
+  opacity: 0.6;
+  z-index: 2;
+  pointer-events: none;
+}
 .piece.mine {
   cursor: grab;
 }
