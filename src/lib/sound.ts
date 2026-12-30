@@ -6,7 +6,8 @@ let ctx: AudioContext | null = null;
 function audio(): AudioContext | null {
   if (!getState().settings.sound || typeof AudioContext === "undefined") return null;
   ctx ??= new AudioContext();
-  if (ctx.state === "suspended") void ctx.resume();
+  // Safari also interrupts it, for a call or when you leave the app.
+  if (ctx.state !== "running") void ctx.resume().catch(() => {});
   return ctx;
 }
 
@@ -73,4 +74,10 @@ export function play(sound: Sound) {
 export function playMove(san: string) {
   if (/[+#]/.test(san)) play("check");
   else play(san.includes("x") ? "capture" : "move");
+}
+
+/** Phones only allow sound that began with a tap, and the bot's moves don't. */
+export function wakeSound() {
+  for (const tap of ["pointerup", "keydown"])
+    document.addEventListener(tap, () => void audio(), { passive: true });
 }
