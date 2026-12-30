@@ -33,6 +33,7 @@ import {
   fileReview,
   finishGame,
   flagVerdict,
+  ratingPoints,
   recordPuzzle,
   removeCard,
   resumeGame,
@@ -815,6 +816,23 @@ describe("clocks and options", () => {
     expect(back.games).toHaveLength(0);
     const rated = finishGame(initialState(), live({ moves: mated }), "loss", "Checkmate");
     expect(canResume(rated.games[0])).toBe(false);
+  });
+});
+
+describe("a rating's chart", () => {
+  it("begins where the rating began, and only once", () => {
+    const s = initialState(1800);
+    expect(ratingPoints(s, "blitz")).toEqual([]);
+    const played = { ...s, history: [{ t: 5, key: "blitz" as const, r: 1670 }] };
+    expect(ratingPoints(played, "blitz").map((p) => p.r)).toEqual([1800, 1670]);
+    const again = setLevels(played, ["blitz"], 1500, 9);
+    expect(ratingPoints(again, "blitz").map((p) => p.r)).toEqual([1500]);
+  });
+  it("leaves the beginning out once older results are gone", () => {
+    const history = Array.from({ length: 250 }, (_, t) => ({ t, key: "blitz" as const, r: t }));
+    const points = ratingPoints({ ...initialState(1800), history }, "blitz");
+    expect(points).toHaveLength(200);
+    expect(points[0].r).toBe(50);
   });
 });
 

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type CSSProperties } from "react";
 import { accuracy, canRate, finishedReview, FROM_THE_GAME, myGameRating } from "../lib/review";
 import { useReviewJob } from "../lib/reviewJobs";
 import { go } from "../lib/router";
@@ -11,9 +11,24 @@ const ENOUGH = 10;
 /** Game ratings are rounded to this. */
 const STEP = 50;
 
-function Histogram({ values }: { values: number[] }) {
+const toneOf = (k: RatingKey) => ({ "--tone": `var(--tone-${k})` }) as CSSProperties;
+
+/** Every bar is made of the formats in it, each in its own colour. */
+function Histogram({ list }: { list: { rating: number; key: RatingKey }[] }) {
   const [on, setOn] = useState<number | null>(null);
-  const bins = useMemo(() => histogram(values, STEP), [values]);
+  const bins = useMemo(
+    () =>
+      histogram(
+        list.map((g) => g.rating),
+        STEP,
+      ).map((b) => ({
+        ...b,
+        parts: (Object.keys(RATING_NAMES) as RatingKey[])
+          .map((key) => ({ key, n: list.filter((g) => g.key === key && g.rating === b.at).length }))
+          .filter((part) => part.n > 0),
+      })),
+    [list],
+  );
   const top = Math.max(...bins.map((b) => b.n));
   const shown = on === null ? null : bins[on];
   const every = Math.ceil(bins.length / 6);
@@ -21,7 +36,7 @@ function Histogram({ values }: { values: number[] }) {
     <figure className="histogram">
       <figcaption aria-live="polite">
         {shown
-          ? `Around ${shown.at}: ${shown.n} ${shown.n === 1 ? "game" : "games"}`
+          ? `Around ${shown.at}: ${shown.n} ${shown.n === 1 ? "game" : "games"}${shown.parts.length > 1 ? ` (${shown.parts.map((x) => `${x.n} ${RATING_NAMES[x.key].toLowerCase()}`).join(", ")})` : ""}`
           : "How many games landed on each rating. Point at or tap a bar for the number."}
       </figcaption>
       <ol onPointerLeave={() => setOn(null)}>
@@ -34,7 +49,12 @@ function Histogram({ values }: { values: number[] }) {
               onBlur={() => setOn(null)}
               onClick={() => setOn(i)}
             >
-              <i style={{ height: `${(b.n / top) * 100}%` }} />
+              {b.parts.map((part) => (
+                <i
+                  key={part.key}
+                  style={{ ...toneOf(part.key), height: `${(part.n / top) * 100}%` }}
+                />
+              ))}
             </button>
             <span>{i % every === 0 ? b.at : ""}</span>
           </li>
@@ -56,18 +76,21 @@ export function GameRatings() {
         const notes = finishedReview(game);
         const rating = notes && myGameRating(game, notes, ratings[ratingKey(game)].r);
         if (!notes || !rating) return [];
-        return [{ game, rating, accuracy: accuracy(notes, game.color === "w" ? 0 : 1)! }];
+        const key = ratingKey(game);
+        return [{ game, key, rating, accuracy: accuracy(notes, game.color === "w" ? 0 : 1)! }];
       }),
     [games, ratings],
   );
   const waiting = games.filter((g) => canRate(g) && !finishedReview(g));
   const { failed } = useReviewJob(catchingUp ? waiting[0] : undefined);
   const formats = (Object.keys(RATING_NAMES) as RatingKey[]).filter((k) =>
-    rated.some((r) => ratingKey(r.game) === k),
+    rated.some((r) => r.key === k),
   );
-  const list = rated.filter((r) => format === "all" || ratingKey(r.game) === format);
-  const values = useMemo(() => list.map((r) => r.rating), [rated, format]);
-  const s = summary(values);
+  const list = useMemo(
+    () => rated.filter((r) => format === "all" || r.key === format),
+    [rated, format],
+  );
+  const s = summary(list.map((r) => r.rating));
   const acc = summary(list.map((r) => r.accuracy));
   // The newest one, if there are several.
   const open = (rating: number) => go(`review/${list.find((r) => r.rating === rating)!.game.id}`);
@@ -83,7 +106,14 @@ export function GameRatings() {
           onChange={setFormat}
           options={[
             { id: "all", name: "All games" },
-            ...formats.map((k) => ({ id: k, name: RATING_NAMES[k] })),
+            ...formats.map((k) => ({
+              id: k,
+              name: (
+                <>
+                  <i className="mark now" style={toneOf(k)} /> {RATING_NAMES[k]}
+                </>
+              ),
+            })),
           ]}
         />
       )}
@@ -91,11 +121,17 @@ export function GameRatings() {
         <>
           <div className="stats six">
             <button onClick={() => open(s.max)}>
-              <strong>{s.max}</strong>
+              <strong>
+                <i className="mark high" />
+                {s.max}
+              </strong>
               <span>Highest</span>
             </button>
             <button onClick={() => open(s.min)}>
-              <strong>{s.min}</strong>
+              <strong>
+                <i className="mark low" />
+                {s.min}
+              </strong>
               <span>Lowest</span>
             </button>
             <div>
@@ -115,7 +151,7 @@ export function GameRatings() {
               <span>{s.n === 1 ? "Game" : "Games"}</span>
             </div>
           </div>
-          {s.n >= 5 && <Histogram values={values} />}
+          {s.n >= 5 && <Histogram list={list} />}
           <p className="fine">
             A game rating is mostly your usual rating: the game itself only moves it about{" "}
             {Math.round(FROM_THE_GAME * 100)}% of the way. So these numbers are closer together than

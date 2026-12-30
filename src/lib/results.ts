@@ -111,6 +111,17 @@ export function setLevels(s: State, keys: RatingKey[], level: number, now = Date
   return { ...s, ratings, history: [...s.history, ...marks].slice(-4000) };
 }
 
+/** One rating's chart: where it began, then every result. Only the latest `most` are kept. */
+export function ratingPoints(s: State, key: RatingKey, most = 200): { t: number; r: number }[] {
+  const { since, start } = s.ratings[key];
+  const all = s.history.filter((h) => h.key === key && h.t >= (since ?? 0));
+  const [first] = all;
+  // A rating that was started over has its beginning on file already. A full history has lost it.
+  const whole = first && first.t !== since && s.history.length < 4000;
+  const points = whole ? [{ t: first.t, r: Math.round(start) }, ...all] : all;
+  return points.slice(-most).map(({ t, r }) => ({ t, r }));
+}
+
 /** Take that back: the ratings and their charts return to how they were in `before`. */
 export function undoLevels(s: State, keys: RatingKey[], before: State): State {
   const ratings = { ...s.ratings };

@@ -1,12 +1,12 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type CSSProperties } from "react";
 import { GameList } from "../components/GameList";
 import { GameRatings } from "../components/GameRatings";
-import { RatingChart } from "../components/RatingChart";
+import { RatingChart, Spark } from "../components/RatingChart";
 import { Icon } from "../components/ui";
 import { botById, TEMPERAMENTS, type Temperament } from "../lib/bots";
 import { THEME_LABELS } from "../lib/puzzles";
 import { MIN_RATING, SETTLED_RD } from "../lib/rating";
-import { setLevels, undoLevels } from "../lib/results";
+import { ratingPoints, setLevels, undoLevels } from "../lib/results";
 import { go } from "../lib/router";
 import {
   RATING_NAMES,
@@ -21,6 +21,8 @@ import { POOLS } from "../lib/time";
 
 const KEYS: RatingKey[] = ["puzzle", ...POOLS, "chess960"];
 const nameOf = (k: RatingKey) => RATING_NAMES[k];
+/** Every rating has a colour of its own, whatever the board. */
+const toneOf = (k: RatingKey) => ({ "--tone": `var(--tone-${k})` }) as CSSProperties;
 
 /** For when ratings started in the wrong place, such as bullet beginning as high as blitz. */
 function LevelForm({ of }: { of: RatingKey }) {
@@ -120,11 +122,11 @@ export function Progress({ show }: { show?: string }) {
     const pool = strongestPool(s);
     return s.ratings[pool].games > 0 ? pool : "puzzle";
   });
-  const since = s.ratings[key].since;
-  const points = useMemo(
-    () => s.history.filter((h) => h.key === key && h.t >= (since ?? 0)).slice(-200),
-    [s.history, key, since],
+  const charts = useMemo(
+    () => Object.fromEntries(KEYS.map((k) => [k, ratingPoints(s, k)])),
+    [s.history, s.ratings],
   );
+  const points = charts[key];
   const styles = (Object.keys(TEMPERAMENTS) as Temperament[]).map((id) => {
     const games = s.games.filter((g) => botById(g.botId).temperament === id);
     const wins = games.filter((g) => g.result === "win").length;
@@ -145,7 +147,7 @@ export function Progress({ show }: { show?: string }) {
       </h1>
       <div className="ratings" role="group" aria-label="Choose a rating">
         {KEYS.map((k) => (
-          <button key={k} aria-pressed={k === key} onClick={() => setKey(k)}>
+          <button key={k} style={toneOf(k)} aria-pressed={k === key} onClick={() => setKey(k)}>
             <span>{nameOf(k)}</span>
             <strong>
               {Math.round(s.ratings[k].r)}
@@ -155,22 +157,26 @@ export function Progress({ show }: { show?: string }) {
               {s.ratings[k].games} {k === "puzzle" ? "puzzle" : "game"}
               {s.ratings[k].games !== 1 && "s"}
             </small>
+            <Spark points={charts[k].slice(-30)} />
           </button>
         ))}
       </div>
-      <section className="panel trend">
+      <section className="panel trend" style={toneOf(key)}>
         <h2>{nameOf(key)} rating</h2>
         <div className="stats four">
           {(
             [
-              ["Now", r.r],
-              ["Peak", r.peak],
-              ["Started at", r.start],
-              ["Lowest", r.low],
+              ["Now", r.r, "now"],
+              ["Peak", r.peak, "high"],
+              ["Started at", r.start, "start"],
+              ["Lowest", r.low, "low"],
             ] as const
-          ).map(([label, value]) => (
+          ).map(([label, value, mark]) => (
             <div key={label}>
-              <strong>{Math.round(value)}</strong>
+              <strong>
+                <i className={`mark ${mark}`} />
+                {Math.round(value)}
+              </strong>
               <span>{label}</span>
             </div>
           ))}
@@ -211,7 +217,14 @@ export function Progress({ show }: { show?: string }) {
               <tbody>
                 {styles.map((x) => (
                   <tr key={x.id} className={x.n ? "" : "none"}>
-                    <th scope="row">{TEMPERAMENTS[x.id].label}s</th>
+                    <th scope="row">
+                      {TEMPERAMENTS[x.id].label}s
+                      <span className="record" aria-hidden="true">
+                        {x.wins > 0 && <i className="won" style={{ flexGrow: x.wins }} />}
+                        {x.draws > 0 && <i className="drew" style={{ flexGrow: x.draws }} />}
+                        {x.losses > 0 && <i className="lost" style={{ flexGrow: x.losses }} />}
+                      </span>
+                    </th>
                     <td>{x.wins}</td>
                     <td>{x.draws}</td>
                     <td>{x.losses}</td>
@@ -224,7 +237,7 @@ export function Progress({ show }: { show?: string }) {
         <section className="panel">
           <h2>Weakest themes</h2>
           {themes.length ? (
-            <ul className="weak">
+            <ul className="weak" style={toneOf("puzzle")}>
               {themes.map((t) => (
                 <li key={t.id}>
                   <button onClick={() => go(`puzzles/themes/${t.id}`)}>
