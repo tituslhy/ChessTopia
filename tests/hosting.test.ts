@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { beforeEach, describe, expect, it } from "vitest";
 import proxy from "../proxy";
@@ -49,6 +50,16 @@ describe("the login", () => {
       expect(r.headers.get("cache-control")).toBe("no-store");
     }
     expect(letIn(await proxy(ask("/icon-180.png")))).toBe(true);
+    // Every picture on the page is there and open, and nothing beside it is.
+    const html = await (await proxy(ask("/"))).text();
+    const files = [...html.matchAll(/(?:src|href)="(\/[^"]+)"/g)].map((m) => m[1]);
+    expect(files.length).toBeGreaterThan(8);
+    for (const f of files) {
+      expect(existsSync(`public${f}`), f).toBe(true);
+      expect(letIn(await proxy(ask(f))), f).toBe(true);
+    }
+    for (const f of ["/login/", "/login/kraken.webp", "/login/../openings.json"])
+      expect(letIn(await proxy(ask(f))), f).toBe(false);
   });
   it("opens with the right password, and remembers", async () => {
     const r = await tryPassword(PASSWORD);

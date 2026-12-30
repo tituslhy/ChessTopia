@@ -1,15 +1,16 @@
 import { ipAddress, next } from "@vercel/functions";
 import { countTry, forgive, waitFor } from "./server/guesses.js";
-import { loginPage } from "./server/page.js";
+import { LOGIN_FILES, loginPage } from "./server/page.js";
 import { isPassword, isSetUp, isSignedIn, newCookie, SHORTEST } from "./server/session.js";
 
-/** The icon and the name are all that's open to strangers. Phones fetch these without the cookie. */
+/** The icon, the name and the login page's own pictures are all that's open to strangers. Phones fetch these without the cookie. */
 const OPEN = new Set([
   "/icon.svg",
   "/icon-180.png",
   "/icon-192.png",
   "/icon-512.png",
   "/manifest.webmanifest",
+  ...LOGIN_FILES,
 ]);
 
 /** Runs on Vercel before anything is served, files included. Not used by `npm run dev`. */
