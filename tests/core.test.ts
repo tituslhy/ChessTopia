@@ -1,7 +1,16 @@
 import { readFileSync } from "node:fs";
 import { Chess } from "chess.js";
 import { describe, expect, it } from "vitest";
-import { appeal, BOTS, botById, chooseMove, openingMove, think, TIERS } from "../src/lib/bots";
+import {
+  appeal,
+  BOTS,
+  botById,
+  chooseMove,
+  givesUp,
+  openingMove,
+  think,
+  TIERS,
+} from "../src/lib/bots";
 import { chances, MOVE_SLOTS, recentFens, slotOf, tokensOf } from "../src/lib/maia";
 import { loadMaia } from "../scripts/maia-node";
 import { lineFor, momentOf, VOICES, type Moment } from "../src/lib/banter";
@@ -53,7 +62,7 @@ import {
   withBoard,
 } from "../src/lib/themes";
 import { botThinkMs, clockText, lowMs, poolFor, tcLabel } from "../src/lib/time";
-import { parseInfo, toCp, winChance, type EngineLine } from "../src/lib/uci";
+import { parseInfo, toCp, winChance, type EngineLine, type Score } from "../src/lib/uci";
 
 const live = (patch: Partial<LiveGame> = {}): LiveGame => ({
   id: "g1",
@@ -118,7 +127,7 @@ describe("time", () => {
   });
   it("never lets a bot think itself out of time", () => {
     for (const ms of [200, 3000, 60_000]) {
-      expect(botThinkMs({ min: 1, inc: 0 }, ms, 40, 1)).toBeLessThan(Math.max(121, ms));
+      expect(botThinkMs({ min: 1, inc: 0 }, ms, 0, 1)).toBeLessThan(Math.max(121, ms));
     }
   });
 });
@@ -224,9 +233,10 @@ describe("bots", () => {
   it("come in several styles at every level", () => {
     for (const tier in TIERS) {
       const bots = BOTS.filter((b) => b.tier === tier);
-      if (tier === "deep") continue;
+      // Few people get that far, so the very top is allowed to be thin.
+      if (tier === "deep" || tier === "grandmasters") continue;
       const styles = new Set(bots.map((b) => b.temperament));
-      expect(styles.size, tier).toBeGreaterThanOrEqual(tier === "masters" ? 3 : 4);
+      expect(styles.size, tier).toBeGreaterThanOrEqual(4);
     }
     expect(new Set(BOTS.map((b) => b.id)).size).toBe(BOTS.length);
   });
@@ -246,6 +256,50 @@ describe("bots", () => {
     };
     expect(count("olive", "h2h3")).toBeGreaterThan(count("quill", "h2h3"));
     expect(count("olive", "g1h3")).toBe(0);
+  });
+  it("lets attackers want a check only when it's sound", () => {
+    const c = new Chess("r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 2 3");
+    const people = new Map([
+      ["d2d3", 0.5],
+      ["c4f7", 0.1],
+    ]);
+    const dex = { ...botById("dex"), focus: 1 };
+    const share = (cp: number) => {
+      const lines = [line("d2d3", 0), line("c4f7", cp)];
+      const rolls = Array.from({ length: 300 }, (_, i) => (i * 0.618034) % 1);
+      const played = rolls.map((r) => chooseMove(dex, c, people, lines, () => r));
+      return played.filter((m) => m === "c4f7").length / 300;
+    };
+    expect(share(0)).toBeGreaterThan(0.4);
+    expect(share(-300)).toBeLessThan(0.17);
+  });
+  it("give up when it's hopeless, but not when a piece is coming back or mate is near", async () => {
+    // Black is a queen down with nothing to show for it.
+    const moves = "e2e4 e7e5 g1f3 d8h4 f3h4 a7a6 b1c3 b7b6 d2d4 c7c6 d4e5 h7h6 a2a3".split(" ");
+    const game = () => {
+      const g = new Chess();
+      moves.forEach((m) => g.move(m));
+      return g;
+    };
+    const says = (now: Score, before: Score) => {
+      const answers = [now, before];
+      const search = async () => ({
+        best: null,
+        lines: [{ multipv: 1, depth: 9, score: answers.shift()!, pv: ["a2a3"] }],
+      });
+      return givesUp(botById("dex"), game(), search);
+    };
+    const cp = (value: number) => ({ type: "cp" as const, value });
+    expect(await says(cp(-1100), cp(-1050))).toBe(true);
+    expect(await says(cp(-1100), cp(-200))).toBe(false);
+    expect(await says({ type: "mate", value: -1 }, cp(-1100))).toBe(false);
+    expect(await says(cp(-500), cp(-500))).toBe(false);
+    const g = game();
+    await givesUp(botById("dex"), g, async () => ({
+      best: null,
+      lines: [{ multipv: 1, depth: 9, score: cp(-2000), pv: ["a2a3"] }],
+    }));
+    expect(g.fen()).toBe(game().fen());
   });
   it("have different tastes: attackers want the check, turtles want to castle", () => {
     const c = new Chess("r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 2 3");
@@ -282,7 +336,7 @@ describe("Maia", () => {
     expect(p.get("c6b8")!).toBeLessThan(0.005);
     const none = () => Promise.reject(new Error("not needed"));
     for (let i = 0; i < 20; i++)
-      expect(legal).toContain(await think(botById("dex"), c, maia, none));
+      expect(legal).toContain((await think(botById("penny"), c, maia, none)).move);
   });
 });
 
@@ -484,7 +538,7 @@ describe("Chess960", () => {
     const none = async () => ({ best: null, lines: [] });
     const picks = new Set<string | null>();
     for (let i = 0; i < 40; i++)
-      picks.add(await think({ ...botById("bruno"), care: 0 }, g, even, none, () => i / 40));
+      picks.add((await think({ ...botById("bruno"), care: 0 }, g, even, none, () => i / 40)).move);
     expect(picks).toContain("f1g1");
   });
 });

@@ -156,6 +156,8 @@ export interface Tone {
   /** Lit side of the piece. */
   shine: string;
   line: string;
+  /** One flat colour, with white lines inside, for the set drawn like a book diagram. */
+  flat?: string;
 }
 export interface Finish {
   id: string;
@@ -174,8 +176,8 @@ export const FINISHES: Finish[] = [
   {
     id: "tournament",
     name: "Black & white",
-    w: { body: "#ffffff", shade: "#b9bec6", shine: "#ffffff", line: "#1d2026" },
-    b: { body: "#2c2f36", shade: "#0c0d10", shine: "#7b818d", line: "#050506" },
+    w: { body: "#ffffff", shade: "#b9bec6", shine: "#ffffff", line: "#000000" },
+    b: { body: "#2c2f36", shade: "#0c0d10", shine: "#7b818d", line: "#050506", flat: "#000000" },
   },
   {
     id: "gold",
@@ -326,7 +328,7 @@ export const roomFor = (board: string) => `board:${board}`;
 export const PRESETS: { name: string; style: Style }[] = [
   {
     name: "Violet",
-    style: { board: "amethyst", pieces: "staunton", finish: "boxwood", room: "violet" },
+    style: { board: "amethyst", pieces: "classic", finish: "tournament", room: "violet" },
   },
   {
     name: "Grandmaster's study",

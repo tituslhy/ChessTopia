@@ -65,6 +65,8 @@ export interface LiveGame extends GameSetup {
   clocks: { w: number; b: number };
   /** Clocks stopped and board hidden until the player comes back to it. */
   paused?: boolean;
+  /** The bot gave up and was asked to carry on, so it won't give up again. */
+  playOn?: boolean;
 }
 
 /** A position to come back to, on a widening schedule. */

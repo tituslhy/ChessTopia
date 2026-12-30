@@ -3,17 +3,20 @@ import { FINISHES, finishTheme, type PieceSet, type Tone } from "../lib/themes";
 
 export type PieceType = "p" | "n" | "b" | "r" | "q" | "k";
 
-/* Classic: outlines by Colin M.L. Burnett ("cburnett"), used under its BSD licence. */
+/* Neon and Tokens: outlines by Colin M.L. Burnett ("cburnett"), used under its BSD licence. */
 const HORSE_BODY = "M22 10c10.5 1 16.5 8 16 29H15c0-9 10-6.5 8-21";
 const HORSE_HEAD =
   "M24 18c.38 2.91-5.55 7.37-8 9-3 2-2.82 4.34-5 4-1.042-.94 1.41-3.04 0-3-1 0 .19 1.23-1 2-1 0-4.003 1-4-4 0-2 6-12 6-12s1.89-1.9 2-3.5c-.73-.994-.5-2-.5-3 1-1 3 2.5 3 2.5h2s.78-1.992 2.5-3c1 0 1 3 1 3";
-const CLASSIC: Record<PieceType, { fills: string[]; lines?: string }> = {
+const DIAGRAM: Record<PieceType, { fills: string[]; lines?: string }> = {
   p: {
     fills: [
       "M22.5 9c-2.21 0-4 1.79-4 4 0 .89.29 1.71.78 2.38C17.33 16.5 16 18.59 16 21c0 2.03.94 3.84 2.41 5.03-3 1.06-7.41 5.55-7.41 13.47h23c0-7.92-4.41-12.41-7.41-13.47 1.47-1.19 2.41-3 2.41-5.03 0-2.41-1.33-4.5-3.28-5.62.49-.67.78-1.49.78-2.38 0-2.21-1.79-4-4-4z",
     ],
   },
-  n: { fills: [HORSE_BODY, HORSE_HEAD], lines: "M9 25.5h.1M14.6 15.6l-.5.9" },
+  n: {
+    fills: [HORSE_BODY, HORSE_HEAD],
+    lines: "M9 25.5h.1M14.6 15.6l-.5.9",
+  },
   b: {
     fills: [
       "M9 36c3.39-.97 10.11.43 13.5-2 3.39 2.43 10.11 1.03 13.5 2 0 0 1.65.54 3 2-.68.97-1.65.99-3 .5-3.39-.97-10.11.46-13.5-1-3.39 1.46-10.11.03-13.5 1-1.354.49-2.323.47-3-.5 1.354-1.94 3-2 3-2z",
@@ -43,29 +46,109 @@ const CLASSIC: Record<PieceType, { fills: string[]; lines?: string }> = {
     fills: [
       "M22.5 25s4.5-7.5 3-10.5c0 0-1-2.5-3-2.5s-3 2.5-3 2.5c-1.5 3 3 10.5 3 10.5",
       "M11.5 37c5.5 3.5 15.5 3.5 21 0v-7s9-4.5 6-10.5c-4-6.5-13.5-3.5-16 4V27v-3.5c-3.5-7.5-13-10.5-16-4-3 6 5 10 5 10V37z",
+      "M21.1 12.2V9h-2.9V6.2h2.9V3.4h2.8v2.8h2.9V9h-2.9v3.2z",
     ],
-    lines:
-      "M22.5 11.63V6M20 8h5M11.5 30c5.5-3 15.5-3 21 0m-21 3.5c5.5-3 15.5-3 21 0m-21 3.5c5.5-3 15.5-3 21 0",
+    lines: "M11.5 30c5.5-3 15.5-3 21 0m-21 3.5c5.5-3 15.5-3 21 0m-21 3.5c5.5-3 15.5-3 21 0",
   },
 };
 
 /* Dark pieces need their inner detail in a light colour to stay readable. */
 const detail = (tone: Tone, dark: boolean) => (dark ? tone.shine : tone.line);
 
+/* Classic: flat tournament pieces, drawn part by part from the head down to the foot.
+ * The outline shows where the parts of a light piece meet. In a dark one it disappears,
+ * so `inside` draws those joints in a light colour. */
+const CLASSIC: Record<PieceType, { fills: string[]; lines?: string; inside: string }> = {
+  p: {
+    fills: [
+      "M22.5 21.9L25 21.9C25.15 28.005 27.06 30.6 29.86 33L22.5 33L15.14 33C17.94 30.6 19.85 28.005 20 21.9L22.5 21.9z",
+      "M22.5 33L29.86 33C30.32 35.400000000000006 30.1 35.2 30.5 36.4L22.5 36.4L14.5 36.4C14.9 35.2 14.68 35.400000000000006 15.14 33L22.5 33z",
+      "M14.3 36.4H30.7a1 1 0 0 1 1 1V38.6a1 1 0 0 1 -1 1H14.3a1 1 0 0 1 -1 -1V37.4a1 1 0 0 1 1 -1z",
+      "M17.98 19.6H27.02a1 1 0 0 1 1 1V20.9a1 1 0 0 1 -1 1H17.98a1 1 0 0 1 -1 -1V20.6a1 1 0 0 1 1 -1z",
+      "M17.6 15.4a4.9 4.9 0 1 0 9.8 0a4.9 4.9 0 1 0 -9.8 0z",
+    ],
+    inside: "M18.38 19.6H26.62M18.08 21.9H26.92M16.04 33H28.96M15.4 36.4H29.6",
+  },
+  n: {
+    fills: [
+      "M21.2 6.4c.9 1 1.500 1.900 1.900 3 7.900 1.500 11.300 7.700 10.500 15.100-.4 3.900-2.100 6-1.700 8.700H14.300c.2-4.700 6.300-6.300 7.200-10.700-1.800 1.300-3.500 1.700-5.200 1.800-.9 1.300-1.900 2.600-3.300 2.400-1.300-.2-2.300-1.500-2.200-2.900.2-2.200 3.200-5.300 4.300-8.400.8-2.200 2-3.900 4-5-.2-1.400.8-3 2.100-4z",
+      "M22.5 33L31.14 33C31.68 35.400000000000006 31.7 35.2 32.1 36.4L22.5 36.4L12.9 36.4C13.3 35.2 13.32 35.400000000000006 13.86 33L22.5 33z",
+      "M12.7 36.4H32.3a1 1 0 0 1 1 1V38.6a1 1 0 0 1 -1 1H12.7a1 1 0 0 1 -1 -1V37.4a1 1 0 0 1 1 -1z",
+    ],
+    lines: "M18.500 14.400h.1M12.900 23.300l.7-.5M25.500 13c3 2.200 4.700 5.800 4.500 10.500",
+    inside:
+      "M18.500 14.400h.1M12.900 23.300l.7-.5M25 11.800c4.600 1.600 6.900 6.200 6.500 12.200-.2 2.900-1.300 5-1.500 7M14.76 33H30.24M13.8 36.4H31.2",
+  },
+  b: {
+    fills: [
+      "M22.5 23.7L25.52 23.7C25.67 28.815 27.56 30.6 30.66 33L22.5 33L14.34 33C17.44 30.6 19.33 28.815 19.48 23.7L22.5 23.7z",
+      "M22.5 33L30.66 33C31.17 35.400000000000006 31.1 35.2 31.5 36.4L22.5 36.4L13.5 36.4C13.9 35.2 13.83 35.400000000000006 14.34 33L22.5 33z",
+      "M13.3 36.4H31.7a1 1 0 0 1 1 1V38.6a1 1 0 0 1 -1 1H13.3a1 1 0 0 1 -1 -1V37.4a1 1 0 0 1 1 -1z",
+      "M17.79 21.4H27.21a1 1 0 0 1 1 1V22.7a1 1 0 0 1 -1 1H17.79a1 1 0 0 1 -1 -1V22.4a1 1 0 0 1 1 -1z",
+      "M20.6 6.4a1.9 1.9 0 1 0 3.8 0a1.9 1.9 0 1 0 -3.8 0z",
+      "M22.5 8.2C27.1 11 29.2 14.6 28.1 18.2C27.5 20 26.4 20.9 25.7 21.6L22.5 21.6L19.3 21.6C18.6 20.9 17.5 20 16.9 18.2C15.8 14.6 17.9 11 22.5 8.2z",
+    ],
+    lines: "M25.3 12.4L22.6 16.8",
+    inside: "M18.19 21.4H26.81M17.89 23.7H27.11M15.24 33H29.76M14.4 36.4H30.6M25.3 12.4L22.6 16.8",
+  },
+  r: {
+    fills: [
+      "M22.5 19.3L27.76 19.3C27.91 26.835 27.76 30.6 30.98 33L22.5 33L14.02 33C17.24 30.6 17.09 26.835 17.24 19.3L22.5 19.3z",
+      "M22.5 33L30.98 33C31.51 35.400000000000006 31.5 35.2 31.9 36.4L22.5 36.4L13.1 36.4C13.5 35.2 13.49 35.400000000000006 14.02 33L22.5 33z",
+      "M12.9 36.4H32.1a1 1 0 0 1 1 1V38.6a1 1 0 0 1 -1 1H12.9a1 1 0 0 1 -1 -1V37.4a1 1 0 0 1 1 -1z",
+      "M16.93 17H28.07a1 1 0 0 1 1 1V18.3a1 1 0 0 1 -1 1H16.93a1 1 0 0 1 -1 -1V18a1 1 0 0 1 1 -1z",
+      "M22.5 9L24.2 9L24.2 11.2L26.9 11.2L26.9 9L30.2 9L29.7 15.2L28.1 17L22.5 17L16.9 17L15.3 15.2L14.8 9L18.1 9L18.1 11.2L20.8 11.2L20.8 9L22.5 9z",
+    ],
+    lines: "M16.3 14.4H28.7",
+    inside: "M17.33 17H27.67M17.03 19.3H27.97M14.92 33H30.08M14 36.4H31M16.3 14.4H28.7",
+  },
+  q: {
+    fills: [
+      "M22.5 21.1L26.2 21.1C26.35 27.645000000000003 28.06 30.6 31.46 33L22.5 33L13.54 33C16.94 30.6 18.65 27.645000000000003 18.8 21.1L22.5 21.1z",
+      "M22.5 33L31.46 33C32.02 35.400000000000006 32.1 35.2 32.5 36.4L22.5 36.4L12.5 36.4C12.9 35.2 12.98 35.400000000000006 13.54 33L22.5 33z",
+      "M12.3 36.4H32.7a1 1 0 0 1 1 1V38.6a1 1 0 0 1 -1 1H12.3a1 1 0 0 1 -1 -1V37.4a1 1 0 0 1 1 -1z",
+      "M17 18.8H28a1 1 0 0 1 1 1V20.1a1 1 0 0 1 -1 1H17a1 1 0 0 1 -1 -1V19.8a1 1 0 0 1 1 -1z",
+      "M20.6 6a1.9 1.9 0 1 0 3.8 0a1.9 1.9 0 1 0 -3.8 0z",
+      "M22.5 10L25.4 8.2L27.5 11.2L31.5 8.6C29.9 12.5 28.4 15.5 27.8 19L22.5 19L17.2 19C16.6 15.5 15.1 12.5 13.5 8.6L17.5 11.2L19.6 8.2L22.5 10z",
+    ],
+    lines: "M18.1 16.6H26.9",
+    inside: "M17.4 18.8H27.6M17.1 21.1H27.9M14.44 33H30.56M13.4 36.4H31.6M18.1 16.6H26.9",
+  },
+  k: {
+    fills: [
+      "M22.5 21.1L26.42 21.1C26.57 27.645000000000003 28.15 30.6 31.62 33L22.5 33L13.38 33C16.85 30.6 18.43 27.645000000000003 18.58 21.1L22.5 21.1z",
+      "M22.5 33L31.62 33C32.19 35.400000000000006 32.3 35.2 32.7 36.4L22.5 36.4L12.3 36.4C12.7 35.2 12.81 35.400000000000006 13.38 33L22.5 33z",
+      "M12.1 36.4H32.9a1 1 0 0 1 1 1V38.6a1 1 0 0 1 -1 1H12.1a1 1 0 0 1 -1 -1V37.4a1 1 0 0 1 1 -1z",
+      "M16.89 18.8H28.11a1 1 0 0 1 1 1V20.1a1 1 0 0 1 -1 1H16.89a1 1 0 0 1 -1 -1V19.8a1 1 0 0 1 1 -1z",
+      "M21.2 9.6V6.9h-2.7V4.3h2.7V1.8h2.6v2.5h2.7v2.6h-2.7v2.7z",
+      "M22.5 9.4C25.9 9.2 28.9 10 30.7 11.8C29.3 14 28.3 16.4 27.9 19L22.5 19L17.1 19C16.7 16.4 15.7 14 14.3 11.8C16.1 10 19.1 9.2 22.5 9.4z",
+    ],
+    lines: "M18 16.6H27",
+    inside: "M17.29 18.8H27.71M16.99 21.1H28.01M14.28 33H30.72M13.2 36.4H31.8M18 16.6H27",
+  },
+};
 function classic(type: PieceType, tone: Tone, dark: boolean): ReactNode {
-  const { fills, lines } = CLASSIC[type];
+  const { fills, lines, inside } = CLASSIC[type];
+  const drawing = dark ? inside : lines;
   return (
-    <g strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+    <g strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round">
       {fills.map((d) => (
-        <path key={d} d={d} fill={tone.body} stroke={tone.line} />
+        <path key={d} d={d} fill={tone.flat ?? tone.body} stroke={tone.flat ?? tone.line} />
       ))}
-      {lines && <path d={lines} fill="none" stroke={detail(tone, dark)} />}
+      {drawing && (
+        <path
+          d={drawing}
+          fill="none"
+          stroke={tone.flat ? "#fff" : detail(tone, dark)}
+          strokeWidth="1.2"
+        />
+      )}
     </g>
   );
 }
 
 function neon(type: PieceType, tone: Tone): ReactNode {
-  const { fills, lines } = CLASSIC[type];
+  const { fills, lines } = DIAGRAM[type];
   return (
     <g strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" stroke={tone.body}>
       {fills.map((d) => (
@@ -77,7 +160,7 @@ function neon(type: PieceType, tone: Tone): ReactNode {
 }
 
 function token(type: PieceType, tone: Tone, dark: boolean): ReactNode {
-  const { fills, lines } = CLASSIC[type];
+  const { fills, lines } = DIAGRAM[type];
   const ink = detail(tone, dark);
   return (
     <>
@@ -175,12 +258,7 @@ function staunton(type: PieceType, tone: Tone, dark: boolean, grad: string): Rea
         {STAUNTON[type]}
       </g>
       {STAUNTON_DETAIL[type] && (
-        <path
-          d={STAUNTON_DETAIL[type]}
-          fill="none"
-          stroke={detail(tone, dark)}
-          strokeWidth="1.500"
-        />
+        <path d={STAUNTON_DETAIL[type]} fill="none" stroke={detail(tone, dark)} strokeWidth="1.5" />
       )}
     </g>
   );
@@ -193,50 +271,44 @@ function bauhaus(type: PieceType, tone: Tone, dark: boolean): ReactNode {
   const shapes: Record<PieceType, ReactNode> = {
     p: (
       <>
-        <path d="M11.500 38a11 11 0 0 1 22 0z" {...shade} />
-        <circle cx="22.500" cy="19.600" r="7" {...fill} />
+        <path d="M11.5 38a11 11 0 0 1 22 0z" {...shade} />
+        <circle cx="22.5" cy="19.6" r="7" {...fill} />
       </>
     ),
     r: (
       <>
-        <path d="M10.500 9.500h6v4h3.500v-4h5v4h3.500v-4h6v11.700h-24z" {...fill} />
-        <path d="M13.500 21.200h18V38h-18z" {...shade} />
-        <path d="M19 38v-6.300a3.500 3.500 0 0 1 7 0V38z" fill={ink} />
+        <path d="M10.5 9.5h6v4h3.5v-4h5v4h3.5v-4h6v11.7h-24z" {...fill} />
+        <path d="M13.5 21.2h18V38h-18z" {...shade} />
+        <path d="M19 38v-6.3a3.5 3.5 0 0 1 7 0V38z" fill={ink} />
       </>
     ),
     n: (
       <>
-        <path d="M33 8.500V38H12z" {...shade} />
-        <path d="M33 8.500a21.500 21.500 0 0 0-22 16.800h12L33 19z" {...fill} />
-        <circle cx="23.800" cy="16.600" r="1.900" fill={ink} />
+        <path d="M33 8.5V38H12z" {...shade} />
+        <path d="M33 8.5a21.5 21.5 0 0 0-22 16.8h12L33 19z" {...fill} />
+        <circle cx="23.8" cy="16.6" r="1.9" fill={ink} />
       </>
     ),
     b: (
       <>
-        <path d="M12.500 38a10 10 0 0 1 20 0z" {...shade} />
-        <path
-          d="M22.500 7.500c9.800 8 9.800 16.200 0 24.200-9.800-8-9.800-16.200 0-24.200z"
-          {...fill}
-        />
-        <path d="M26 14.200l-6.500 8.800" stroke={ink} strokeWidth="2.400" strokeLinecap="round" />
+        <path d="M12.5 38a10 10 0 0 1 20 0z" {...shade} />
+        <path d="M22.5 7.5c9.8 8 9.8 16.2 0 24.2-9.8-8-9.8-16.2 0-24.2z" {...fill} />
+        <path d="M26 14.2l-6.5 8.8" stroke={ink} strokeWidth="2.4" strokeLinecap="round" />
       </>
     ),
     q: (
       <>
-        <path
-          d="M8.500 12.700l7.500 8.500 6.500-12.500 6.500 12.500 7.500-8.500-4 15.800h-20z"
-          {...fill}
-        />
-        <path d="M12.500 28.500h20V38h-20z" {...shade} />
-        <circle cx="22.500" cy="33.200" r="2.600" fill={ink} />
+        <path d="M8.5 12.7l7.5 8.5 6.5-12.5 6.5 12.5 7.5-8.5-4 15.8h-20z" {...fill} />
+        <path d="M12.5 28.5h20V38h-20z" {...shade} />
+        <circle cx="22.5" cy="33.2" r="2.6" fill={ink} />
       </>
     ),
     k: (
       <>
-        <path d="M20 6.500h5v4.200h4.500v4.800H25v4.300h-5v-4.300h-4.500v-4.800H20z" {...fill} />
-        <path d="M10.500 19.800h24L31 28.700H14z" {...fill} />
-        <path d="M12.500 28.700h20V38h-20z" {...shade} />
-        <path d="M17 33.300h11" stroke={ink} strokeWidth="2.400" strokeLinecap="round" />
+        <path d="M20 6.5h5v4.2h4.5v4.8H25v4.3h-5v-4.3h-4.5v-4.8H20z" {...fill} />
+        <path d="M10.5 19.8h24L31 28.7H14z" {...fill} />
+        <path d="M12.5 28.7h20V38h-20z" {...shade} />
+        <path d="M17 33.3h11" stroke={ink} strokeWidth="2.4" strokeLinecap="round" />
       </>
     ),
   };
@@ -357,7 +429,7 @@ function pixel(type: PieceType, tone: Tone): ReactNode {
   const p = PIXEL_PATHS[type];
   // A hairline stroke in the same colour closes the seams between cells.
   return (
-    <g strokeWidth="0.300">
+    <g strokeWidth="0.3">
       <path d={p.line} fill={tone.line} stroke={tone.line} />
       <path d={p["#"]} fill={tone.body} stroke={tone.body} />
       <path d={p.o} fill={tone.shade} stroke={tone.shade} />
@@ -493,7 +565,7 @@ export function PieceDefs() {
               <stop offset="0" stopColor={f[c].shade} />
               <stop offset="0.140" stopColor={f[c].body} />
               <stop offset="0.320" stopColor={f[c].shine} />
-              <stop offset="0.500" stopColor={f[c].body} />
+              <stop offset="0.5" stopColor={f[c].body} />
               <stop offset="1" stopColor={f[c].shade} />
             </linearGradient>
           )),

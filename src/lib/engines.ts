@@ -1,8 +1,9 @@
 import { newGame } from "./rules";
 import wasm from "onnxruntime-web/ort-wasm-simd-threaded.wasm?url";
-import { think, type Bot } from "./bots";
+import { givesUp, think, type Bot, type Thought } from "./bots";
 import { Engine } from "./engine";
 import { MAIA_MODEL, type Maia } from "./maia";
+import { PORTRAITS } from "./portraits";
 import maiaScript from "./maia.worker?worker&url";
 
 /** One engine plays, the other analyses, so neither waits for the other. */
@@ -52,21 +53,47 @@ export async function botMove(
   moves: string[],
   signal: AbortSignal,
   budgetMs?: number,
-): Promise<string | null> {
+): Promise<Thought> {
   const game = newGame(startFen);
   moves.forEach((m) => game.move(m));
-  return think(
+  const search = (fen: string, go: string, multipv: number) =>
+    engineFor("bot").search(fen, go, { multipv, signal });
+  const thought = await think(
     bot,
     game,
     (question) => (made.maia ??= startMaia()).ask(question),
-    (fen, go, multipv) => engineFor("bot").search(fen, go, { multipv, signal }),
+    search,
     undefined,
     budgetMs,
+  );
+  // One legal move, or taking straight back, needs no thought at all.
+  const last = moves.at(-1);
+  const legal = game.moves({ verbose: true });
+  const back = legal.find(
+    (m) => m.lan === thought.move && m.captured && m.to === last?.slice(2, 4),
+  );
+  return {
+    ...thought,
+    sure: legal.length === 1 ? 1 : back ? Math.max(0.9, thought.sure) : thought.sure,
+  };
+}
+
+/** Whether the bot resigns instead of making its move. */
+export function botGivesUp(
+  bot: Bot,
+  startFen: string | undefined,
+  moves: string[],
+  signal: AbortSignal,
+): Promise<boolean> {
+  const game = newGame(startFen);
+  moves.forEach((m) => game.move(m));
+  return givesUp(bot, game, (fen, go, multipv) =>
+    engineFor("bot").search(fen, go, { multipv, signal }),
   );
 }
 
 /** Fetch what the bots need ahead of time, so a first game can start without signal. */
 export async function saveForOffline() {
-  for (const url of [maiaScript, wasm, MAIA_MODEL])
+  for (const url of [maiaScript, wasm, MAIA_MODEL, ...Object.values(PORTRAITS)])
     if (!(await caches.match(url))) await fetch(url);
 }

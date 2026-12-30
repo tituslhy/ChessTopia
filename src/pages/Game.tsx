@@ -9,7 +9,7 @@ import { botById, type Bot } from "../lib/bots";
 import { GradeIcon } from "../components/Grade";
 import { ChatToggle, Helpers } from "../components/Helpers";
 import { stakes } from "../lib/rating";
-import { BOT_RD, canResume, currentRating, resumeGame } from "../lib/results";
+import { BOT_RD, canResume, currentRating, resigned, resumeGame } from "../lib/results";
 import { positions, type Grade } from "../lib/review";
 import { go } from "../lib/router";
 import {
@@ -648,8 +648,7 @@ export function GameOver({
         <div className="row">
           {canResume(game) && (
             <button className="quiet" onClick={() => setState((s) => resumeGame(s, game))}>
-              <Icon name="undo" />{" "}
-              {game.reason === "You resigned" ? "Play on after all" : "Take back and play on"}
+              <Icon name="undo" /> {resigned(game) ? "Play on after all" : "Take back and play on"}
             </button>
           )}
           <button

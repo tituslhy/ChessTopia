@@ -3,7 +3,7 @@
 A daily chess gym for your phone: puzzles at your level, bots with real personalities, and a rating that counts.
 
 - **Puzzles.** More than 48,000 from Lichess, served at your level. Rated ones are timed: beat the target for extra points, or take your time for fewer. Also drills by theme, a three-minute rush, and a missed pile that comes back after 1, 3, 7 and 21 days.
-- **Bots.** 26 opponents, grouped by strength, with several styles at each level: attackers, turtles, traders, tricksters and all-rounders. They play like people, because their moves come from [Maia-3](https://github.com/CSSLab/maia3), a network trained on human games. They also talk a lot of rubbish. Their ratings are [measured](docs/bot-ratings.md), not guessed.
+- **Bots.** 37 opponents, nearly all of them ordinary people with day jobs, grouped by strength, with several styles at each level: attackers, turtles, traders, tricksters and all-rounders. They play like people, because their moves come from [Maia-3](https://github.com/CSSLab/maia3), a network trained on human games. They also talk a lot of rubbish. Their ratings are [measured](docs/bot-ratings.md), not guessed.
 - **Fair ratings.** Separate Glicko-2 ratings for hyperbullet, bullet, blitz, rapid, classical, Chess960 and puzzles. You see what a win, draw or loss is worth before you start.
 - **Look back and plan.** Left and right arrow keys step through the moves on any board. Right-click and drag to draw arrows.
 - **Any clock, or none.** From 15 seconds each to no timer at all, in standard chess or Chess960 with full castling.
@@ -43,7 +43,7 @@ ChessTopia's own code is MIT (see `LICENSE`). It ships with:
 - [Stockfish.js 19](https://github.com/nmrugg/stockfish.js), GPL-3.0, unmodified in `public/engine` and run as a separate worker. Its licence is in the same folder.
 - [Maia-3 5M](https://github.com/CSSLab/maia3), treated as AGPL-3.0, shrunk to 8-bit weights in `public/maia`. Details, licence and citation are in the same folder.
 - [ONNX Runtime Web](https://github.com/microsoft/onnxruntime), MIT, which runs Maia in the browser.
-- Outlines of the Classic pieces by Colin M.L. Burnett, BSD licence. The other sets are original, though Neon and Tokens reuse those outlines.
+- Neon and Tokens use piece outlines by Colin M.L. Burnett, BSD licence. The other sets are original.
 - Opening names from the [Lichess openings table](https://github.com/lichess-org/chess-openings), CC0.
 - [chess.js](https://github.com/jhlywa/chess.js) for the rules, BSD-2-Clause.
 - Bricolage Grotesque and Instrument Sans, SIL Open Font License.

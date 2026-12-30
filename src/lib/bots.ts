@@ -1,7 +1,7 @@
 import { is960 } from "./rules";
 import type { Chess, Move } from "chess.js";
 import { chances, recentFens, tokensOf, type Maia } from "./maia";
-import { toCp, type EngineLine, type SearchResult } from "./uci";
+import { toCp, winChance, type EngineLine, type SearchResult } from "./uci";
 
 export type Temperament = "attacker" | "turtle" | "trader" | "wildcard" | "allrounder";
 
@@ -62,8 +62,11 @@ export const TIERS = {
   casual: "Casual",
   improvers: "Improving",
   club: "Club players",
+  strong: "Strong club players",
   experts: "Experts",
+  candidates: "Nearly masters",
   masters: "Masters",
+  grandmasters: "Grandmasters",
   deep: "The deep end",
 };
 export type Tier = keyof typeof TIERS;
@@ -75,9 +78,10 @@ export interface Bot {
   rating: number;
   tier: Tier;
   temperament: Temperament;
-  /** Body and two colours for the portrait. */
-  piece: "p" | "n" | "b" | "r" | "q" | "k";
-  colors: [string, string];
+  /** Shown until the portrait has loaded. */
+  color: string;
+  /** What they do all day. */
+  job: string;
   tagline: string;
   style: string;
   /** The rating Maia is asked to imitate. Zero means this bot doesn't use Maia. */
@@ -100,9 +104,9 @@ export const BOTS: Bot[] = [
     rating: 850,
     tier: "beginners",
     temperament: "wildcard",
-    piece: "p",
-    colors: ["#ffd65c", "#e8772e"],
-    tagline: "Hatched yesterday. Knows how the horsey moves.",
+    color: "#e8772e",
+    job: "Intern, first week",
+    tagline: "Knows how the horsey moves. Has asked twice.",
     style: "Leaves pieces lying around like socks",
     level: 600,
     focus: 0.45,
@@ -115,12 +119,12 @@ export const BOTS: Bot[] = [
     rating: 1000,
     tier: "beginners",
     temperament: "attacker",
-    piece: "n",
-    colors: ["#ff6b4a", "#a3223f"],
-    tagline: "Sees a check, gives the check. Asks questions never.",
+    color: "#a3223f",
+    job: "Delivery rider",
+    tagline: "Sees a check, gives the check. Always double parked.",
     style: "Throws everything at your king by move six",
     level: 600,
-    focus: 1.1,
+    focus: 0.75,
     care: 0,
     opening: { white: ["e2e4"], vsE4: ["e7e5", "d7d5"], vsD4: ["e7e5", "f7f5"] },
   },
@@ -130,9 +134,9 @@ export const BOTS: Bot[] = [
     rating: 1050,
     tier: "beginners",
     temperament: "turtle",
-    piece: "p",
-    colors: ["#9ccc65", "#3f7d3a"],
-    tagline: "Moves one square at a time. On purpose.",
+    color: "#3f7d3a",
+    job: "Librarian",
+    tagline: "Moves one square at a time. On purpose. Quietly.",
     style: "Tucks in behind her pawns and waits",
     level: 600,
     focus: 0.95,
@@ -145,8 +149,8 @@ export const BOTS: Bot[] = [
     rating: 1150,
     tier: "beginners",
     temperament: "trader",
-    piece: "b",
-    colors: ["#f7a8c4", "#a4508b"],
+    color: "#a4508b",
+    job: "Grandmother who knits",
     tagline: "Plays between knitting rows. Do not mention her queen.",
     style: "Swaps pieces off politely until it's just kings",
     level: 700,
@@ -160,12 +164,12 @@ export const BOTS: Bot[] = [
     rating: 1300,
     tier: "casual",
     temperament: "wildcard",
-    piece: "n",
-    colors: ["#c792ea", "#5b2a86"],
-    tagline: "Has a trap for that. Has a trap for everything.",
+    color: "#5b2a86",
+    job: "Copier salesman",
+    tagline: "Weekend magician. Has a trap for that, and a leasing plan.",
     style: "Strange openings, sneaky threats",
     level: 1000,
-    focus: 1.05,
+    focus: 0.9,
     care: 0,
     opening: { white: ["b2b4", "f2f4"], vsE4: ["d7d5", "b8c6"], vsD4: ["e7e5", "b7b5"] },
   },
@@ -175,9 +179,9 @@ export const BOTS: Bot[] = [
     rating: 1350,
     tier: "casual",
     temperament: "turtle",
-    piece: "r",
-    colors: ["#c98f5a", "#6b3d1f"],
-    tagline: "Built like a rook. Thinks like one too.",
+    color: "#6b3d1f",
+    job: "Bricklayer",
+    tagline: "Builds walls all day. Doesn't stop at five.",
     style: "A wall with a name tag",
     level: 1000,
     focus: 1,
@@ -190,12 +194,12 @@ export const BOTS: Bot[] = [
     rating: 1350,
     tier: "casual",
     temperament: "attacker",
-    piece: "q",
-    colors: ["#ffa726", "#c62828"],
-    tagline: "Castling is for people with something to lose.",
+    color: "#c62828",
+    job: "HR manager",
+    tagline: "Only wants a quick chat. With your king.",
     style: "Pawn storms, sacrifices, no regrets",
     level: 1000,
-    focus: 1.12,
+    focus: 0.98,
     care: 0,
     opening: { white: ["e2e4", "f2f4"], vsE4: ["c7c5"], vsD4: ["f7f5"] },
   },
@@ -205,8 +209,8 @@ export const BOTS: Bot[] = [
     rating: 1350,
     tier: "casual",
     temperament: "allrounder",
-    piece: "b",
-    colors: ["#c0ca4a", "#4f6b1f"],
+    color: "#4f6b1f",
+    job: "University student",
     tagline: "Read one opening book. Will tell you about it.",
     style: "Tidy openings, wobbly middlegames",
     level: 1000,
@@ -216,13 +220,13 @@ export const BOTS: Bot[] = [
   },
   {
     id: "gus",
-    name: "Gus",
+    name: "Uncle Heng",
     rating: 1400,
     tier: "casual",
     temperament: "trader",
-    piece: "k",
-    colors: ["#f0c75e", "#2c5d4f"],
-    tagline: "Runs a pawn shop. Yes, that kind too.",
+    color: "#2c5d4f",
+    job: "Kopitiam regular",
+    tagline: "Same table, same kopi, thirty years. Swaps first, talks later.",
     style: "Swaps anything for anything, then counts the change",
     level: 1000,
     focus: 1,
@@ -235,12 +239,12 @@ export const BOTS: Bot[] = [
     rating: 1500,
     tier: "improvers",
     temperament: "attacker",
-    piece: "n",
-    colors: ["#38c6d9", "#1c4f8a"],
-    tagline: "Plays 400 blitz games a week. Sleeps for none of them.",
+    color: "#1c4f8a",
+    job: "IT support, night shift",
+    tagline: "Has tried turning your king off and on again.",
     style: "Sharp tactics, zero patience",
     level: 1400,
-    focus: 1.15,
+    focus: 0.88,
     care: 0,
     opening: { white: ["e2e4"], vsE4: ["c7c5"], vsD4: ["g8f6"] },
   },
@@ -250,9 +254,9 @@ export const BOTS: Bot[] = [
     rating: 1500,
     tier: "improvers",
     temperament: "trader",
-    piece: "p",
-    colors: ["#d9a066", "#6b3a4a"],
-    tagline: "Keeps receipts for every exchange.",
+    color: "#6b3a4a",
+    job: "Data scientist",
+    tagline: "Swaps everything off, because the numbers said so.",
     style: "Clears the board and plays on with an extra pawn",
     level: 1400,
     focus: 1.12,
@@ -265,9 +269,9 @@ export const BOTS: Bot[] = [
     rating: 1550,
     tier: "improvers",
     temperament: "turtle",
-    piece: "k",
-    colors: ["#90a4ae", "#37474f"],
-    tagline: "Has not left his castle since the last eclipse.",
+    color: "#37474f",
+    job: "Software engineer",
+    tagline: "Won't touch anything that works. It works.",
     style: "Locks the position and dares you to break it",
     level: 1400,
     focus: 1.12,
@@ -280,9 +284,9 @@ export const BOTS: Bot[] = [
     rating: 1600,
     tier: "improvers",
     temperament: "wildcard",
-    piece: "n",
-    colors: ["#ffd1e8", "#8a2f7a"],
-    tagline: "Read half a book on gambits. The exciting half.",
+    color: "#8a2f7a",
+    job: "Kindergarten teacher",
+    tagline: "Read half a book on gambits. It had pictures.",
     style: "Odd openings and threats from strange angles",
     level: 1400,
     focus: 1.2,
@@ -299,9 +303,9 @@ export const BOTS: Bot[] = [
     rating: 1700,
     tier: "club",
     temperament: "allrounder",
-    piece: "q",
-    colors: ["#f5b82e", "#b3411e"],
-    tagline: "Smiles warmly while taking your bishop pair.",
+    color: "#b3411e",
+    job: "Dentist",
+    tagline: "Smiles warmly. Says it won't hurt.",
     style: "Squeezes a little more every move",
     level: 1900,
     focus: 1.3,
@@ -314,12 +318,12 @@ export const BOTS: Bot[] = [
     rating: 1700,
     tier: "club",
     temperament: "attacker",
-    piece: "k",
-    colors: ["#ffb347", "#8c1c13"],
-    tagline: "Leads the charge personally. Against all advice.",
+    color: "#8c1c13",
+    job: "Coach of the under-nines",
+    tagline: "Sends everybody forward, including the goalkeeper.",
     style: "Brings every piece to your king's front door",
     level: 1900,
-    focus: 1.5,
+    focus: 0.95,
     care: 0,
     opening: { white: ["e2e4"], vsE4: ["c7c5", "e7e5"], vsD4: ["g8f6", "f7f5"] },
   },
@@ -329,8 +333,8 @@ export const BOTS: Bot[] = [
     rating: 1750,
     tier: "club",
     temperament: "turtle",
-    piece: "r",
-    colors: ["#9fb8ad", "#2f4a45"],
+    color: "#2f4a45",
+    job: "Building caretaker",
     tagline: "Has a spare lock for every lock.",
     style: "Solid as anything, and happy to wait for your mistake",
     level: 1900,
@@ -344,9 +348,9 @@ export const BOTS: Bot[] = [
     rating: 1750,
     tier: "club",
     temperament: "trader",
-    piece: "b",
-    colors: ["#8ec5e8", "#1f3f66"],
-    tagline: "An engineer. Removes parts until it works.",
+    color: "#1f3f66",
+    job: "Washing machine repairman",
+    tagline: "Removes parts until it works.",
     style: "Simplifies into endgames and knows them well",
     level: 1900,
     focus: 1.33,
@@ -359,9 +363,9 @@ export const BOTS: Bot[] = [
     rating: 1750,
     tier: "club",
     temperament: "wildcard",
-    piece: "q",
-    colors: ["#b98be0", "#3a1f5c"],
-    tagline: "Offers you a sweet. Watches you unwrap it.",
+    color: "#3a1f5c",
+    job: "Baker",
+    tagline: "Offers you a bun. Watches you bite it.",
     style: "Side-step openings with something hidden in them",
     level: 1900,
     focus: 1.22,
@@ -369,17 +373,77 @@ export const BOTS: Bot[] = [
     opening: { white: ["b2b3", "g2g3", "f2f4"], vsE4: ["d7d5", "b8c6"], vsD4: ["c7c5", "b7b5"] },
   },
   {
+    id: "farah",
+    name: "Farah",
+    rating: 1850,
+    tier: "strong",
+    temperament: "attacker",
+    color: "#1d4f5c",
+    job: "Emergency nurse",
+    tagline: "Deals with the most urgent thing first. That's your king.",
+    style: "Fast, direct, and calm about it",
+    level: 1900,
+    focus: 1.2,
+    care: 0.1,
+    opening: { white: ["e2e4"], vsE4: ["c7c5", "e7e5"], vsD4: ["g8f6"] },
+  },
+  {
+    id: "desmond",
+    name: "Desmond",
+    rating: 1850,
+    tier: "strong",
+    temperament: "turtle",
+    color: "#4d4a3e",
+    job: "Civil servant",
+    tagline: "Your attack will be processed in six to eight weeks.",
+    style: "Everything protected, in triplicate",
+    level: 1900,
+    focus: 1.5,
+    care: 0.1,
+    opening: { white: ["d2d4", "g1f3"], vsE4: ["e7e6", "c7c6"], vsD4: ["d7d5"] },
+  },
+  {
+    id: "siew",
+    name: "Auntie Siew",
+    rating: 1850,
+    tier: "strong",
+    temperament: "trader",
+    color: "#7a2e3a",
+    job: "Wet market fishmonger",
+    tagline: "One for one, very fair. Ask anybody.",
+    style: "Swaps hard and always gets the better cut",
+    level: 1900,
+    focus: 1.45,
+    care: 0.1,
+    opening: { white: ["e2e4", "d2d4"], vsE4: ["e7e5"], vsD4: ["d7d5"] },
+  },
+  {
+    id: "theo",
+    name: "Theo",
+    rating: 1850,
+    tier: "strong",
+    temperament: "wildcard",
+    color: "#5a3b22",
+    job: "Escape room host",
+    tagline: "The door locked behind you a few moves ago.",
+    style: "Odd openings with a trapdoor somewhere",
+    level: 1900,
+    focus: 1.4,
+    care: 0.1,
+    opening: { white: ["b2b3", "f2f4", "g2g3"], vsE4: ["d7d5", "g8f6"], vsD4: ["c7c5", "f7f5"] },
+  },
+  {
     id: "nix",
     name: "Nix",
     rating: 1950,
     tier: "experts",
     temperament: "wildcard",
-    piece: "b",
-    colors: ["#66d9a8", "#1b5e57"],
-    tagline: "Is that a mistake or bait? Yes.",
+    color: "#1b5e57",
+    job: "Property agent",
+    tagline: "Says it's a lovely square. Doesn't say why it's empty.",
     style: "Offers gifts you should not open",
     level: 2200,
-    focus: 1.45,
+    focus: 1.0,
     care: 0.2,
     opening: { white: ["b2b3", "f2f4"], vsE4: ["d7d5", "g8f6"], vsD4: ["c7c5", "e7e5"] },
   },
@@ -389,12 +453,12 @@ export const BOTS: Bot[] = [
     rating: 2000,
     tier: "experts",
     temperament: "attacker",
-    piece: "q",
-    colors: ["#e0559a", "#4d1468"],
-    tagline: "Sacrifices first, apologises never.",
+    color: "#4d1468",
+    job: "Busy mother of three",
+    tagline: "Has eyes in the back of her head and ten minutes to beat you.",
     style: "Opens lines to your king and moves in",
     level: 2200,
-    focus: 1.4,
+    focus: 1.2,
     care: 0.2,
     opening: { white: ["e2e4"], vsE4: ["c7c5"], vsD4: ["g8f6"] },
   },
@@ -404,9 +468,9 @@ export const BOTS: Bot[] = [
     rating: 2000,
     tier: "experts",
     temperament: "trader",
-    piece: "r",
-    colors: ["#a8b2c8", "#3b4663"],
-    tagline: "Has been staring at move 14 since 1987.",
+    color: "#3b4663",
+    job: "Watch repairer",
+    tagline: "Takes your position apart, one small piece at a time.",
     style: "Trades down, then grinds the endgame",
     level: 2200,
     focus: 1.3,
@@ -419,9 +483,9 @@ export const BOTS: Bot[] = [
     rating: 2000,
     tier: "experts",
     temperament: "turtle",
-    piece: "n",
-    colors: ["#c9dcf0", "#35557a"],
-    tagline: "Calm as a frozen lake, and about as easy to dent.",
+    color: "#35557a",
+    job: "Air traffic controller",
+    tagline: "Has never once raised her voice.",
     style: "No weaknesses, no hurry, no mercy later on",
     level: 2200,
     focus: 1.4,
@@ -429,29 +493,134 @@ export const BOTS: Bot[] = [
     opening: { white: ["g1f3", "d2d4"], vsE4: ["e7e6", "c7c6"], vsD4: ["g8f6"] },
   },
   {
+    id: "marcus",
+    name: "Marcus",
+    rating: 2200,
+    tier: "candidates",
+    temperament: "attacker",
+    color: "#5c1f2e",
+    job: "Personal trainer",
+    tagline: "Every day is attack day.",
+    style: "Relentless pressure, no rest between sets",
+    level: 2200,
+    focus: 1.3,
+    care: 0.27,
+    opening: { white: ["e2e4"], vsE4: ["c7c5"], vsD4: ["g8f6"] },
+  },
+  {
+    id: "rosa",
+    name: "Rosa",
+    rating: 2200,
+    tier: "candidates",
+    temperament: "turtle",
+    color: "#3e5c34",
+    job: "Gardener",
+    tagline: "Planted this position in March. Can wait until autumn.",
+    style: "Deep roots, slow growth, nothing to grab",
+    level: 2200,
+    focus: 1.3,
+    care: 0.45,
+    opening: { white: ["d2d4", "g1f3"], vsE4: ["c7c6", "e7e6"], vsD4: ["d7d5", "g8f6"] },
+  },
+  {
+    id: "idris",
+    name: "Idris",
+    rating: 2200,
+    tier: "candidates",
+    temperament: "trader",
+    color: "#2c3e58",
+    job: "Barber",
+    tagline: "Just a little off the sides. Then the queens.",
+    style: "Trims the position until only the endgame is left",
+    level: 2200,
+    focus: 1.25,
+    care: 0.45,
+    opening: { white: ["d2d4", "c2c4"], vsE4: ["e7e5", "c7c6"], vsD4: ["d7d5"] },
+  },
+  {
+    id: "bea",
+    name: "Bea",
+    rating: 2200,
+    tier: "candidates",
+    temperament: "wildcard",
+    color: "#4b2d66",
+    job: "Crossword setter",
+    tagline: "Every move means two things. You've spotted one.",
+    style: "Quiet moves with a second meaning",
+    level: 2200,
+    focus: 1.25,
+    care: 0.3,
+    opening: { white: ["b2b3", "c2c4", "g2g3"], vsE4: ["d7d5", "g8f6"], vsD4: ["c7c5", "g8f6"] },
+  },
+  {
     id: "quill",
     name: "Professor Quill",
     rating: 2350,
     tier: "masters",
     temperament: "allrounder",
-    piece: "b",
-    colors: ["#6fb98f", "#12403a"],
+    color: "#12403a",
+    job: "Retired teacher",
     tagline: "Your blunder will be on the exam.",
     style: "Punishes every loose move",
     level: 2600,
     focus: 1,
-    care: 1.1,
+    care: 0.65,
     opening: { white: ["d2d4", "g1f3"], vsE4: ["e7e5", "c7c6"], vsD4: ["g8f6"] },
+  },
+  {
+    id: "carmen",
+    name: "Carmen",
+    rating: 2450,
+    tier: "masters",
+    temperament: "attacker",
+    color: "#6e1f1c",
+    job: "Head chef",
+    tagline: "Your king is on the menu and it's nearly eight o'clock.",
+    style: "Turns up the heat and never lets it drop",
+    level: 2600,
+    focus: 1,
+    care: 0.65,
+    opening: { white: ["e2e4"], vsE4: ["c7c5", "e7e5"], vsD4: ["g8f6"] },
+  },
+  {
+    id: "henrik",
+    name: "Henrik",
+    rating: 2450,
+    tier: "masters",
+    temperament: "turtle",
+    color: "#2f3b47",
+    job: "Museum guard",
+    tagline: "Please don't touch the pawns.",
+    style: "Watches everything and lets nothing out of the building",
+    level: 2600,
+    focus: 1,
+    care: 1.1,
+    opening: { white: ["d2d4", "g1f3"], vsE4: ["e7e6", "c7c6"], vsD4: ["d7d5"] },
+  },
+  {
+    id: "sunita",
+    name: "Sunita",
+    rating: 2450,
+    tier: "masters",
+    temperament: "trader",
+    color: "#5b3a55",
+    job: "Tax auditor",
+    tagline: "Has found something interesting on your queenside.",
+    style: "Goes through your position line by line",
+    level: 2600,
+    focus: 1,
+    care: 1.1,
+    opening: { white: ["d2d4", "c2c4"], vsE4: ["e7e5", "c7c6"], vsD4: ["d7d5", "g8f6"] },
   },
   {
     id: "aldous",
     name: "Sir Aldous",
     rating: 2650,
-    tier: "masters",
+    tier: "grandmasters",
     temperament: "turtle",
-    piece: "r",
-    colors: ["#b7a58a", "#4b3a2b"],
-    tagline: "The drawbridge is up. It has always been up.",
+    color: "#4b3a2b",
+    job: "Hotel doorman",
+    tagline: "Very sorry, but your attack isn't on the list.",
     style: "Gives you nothing, then takes one pawn",
     level: 2600,
     focus: 1,
@@ -462,15 +631,15 @@ export const BOTS: Bot[] = [
     id: "baroness",
     name: "The Baroness",
     rating: 2750,
-    tier: "masters",
+    tier: "grandmasters",
     temperament: "attacker",
-    piece: "q",
-    colors: ["#c23b52", "#2a0f24"],
-    tagline: "You were invited to dinner. You are dinner.",
+    color: "#2a0f24",
+    job: "Divorce lawyer",
+    tagline: "Takes half. Then the other half.",
     style: "Elegant, cold, almost flawless",
     level: 2600,
     focus: 1,
-    care: 4,
+    care: 5,
     opening: { white: ["d2d4", "e2e4"], vsE4: ["c7c5", "e7e5"], vsD4: ["g8f6"] },
   },
   {
@@ -479,8 +648,8 @@ export const BOTS: Bot[] = [
     rating: 3200,
     tier: "deep",
     temperament: "allrounder",
-    piece: "k",
-    colors: ["#6f8cff", "#141c5c"],
+    color: "#141c5c",
+    job: "Sea monster",
     tagline: "Stockfish with the leash off. Bring snacks and a therapist.",
     style: "No mercy whatsoever",
     level: 0,
@@ -539,6 +708,10 @@ export function appeal(
 const TASTE = 0.028;
 /** Moves this much rarer than the favourite are slips of the hand. Leave them out. */
 const RARE = 0.02;
+/** Giving away this much winning chance is what a review calls an inaccuracy. */
+const LOOSE = 0.05;
+/** Styles that go looking for trouble. They need to know when it's their own. */
+const BOLD = new Set<Temperament>(["attacker", "wildcard"]);
 /** Bots that check their work look at this many positions of Stockfish thinking. */
 export const CHECK_NODES = 12_000;
 
@@ -555,7 +728,8 @@ export function candidates(bot: Bot, chances: ReadonlyMap<string, number>): stri
 /**
  * Pick a move the way a person would. Maia says how likely people are to play
  * each one, the bot's taste leans on that, and careful bots mark moves down for
- * what Stockfish says they lose.
+ * what Stockfish says they lose. Attackers and tricksters only get to favour
+ * moves that are sound. They still go wrong as often as people do.
  */
 export function chooseMove(
   bot: Bot,
@@ -569,11 +743,18 @@ export function chooseMove(
   const taste = appeal(game, bot.temperament);
   const scores = new Map(checked.map((l) => [l.pv[0], toCp(l.score)]));
   const best = Math.max(...scores.values());
+  const chance = new Map(checked.map((l) => [l.pv[0], winChance(l.score)]));
+  const most = Math.max(...chance.values());
+  const leaning = (move: string) => {
+    const t = taste.get(move)!;
+    const loose = BOLD.has(bot.temperament) && most - (chance.get(move) ?? most) >= LOOSE;
+    return loose ? Math.min(0, t) : t;
+  };
   const pulls = options.map((move) => {
     const lost = scores.has(move) ? best - scores.get(move)! : 0;
     return (
       bot.focus * Math.log(chances.get(move)!) +
-      taste.get(move)! * TASTE -
+      leaning(move) * TASTE -
       bot.care * Math.log1p(lost / 50)
     );
   });
@@ -586,6 +767,12 @@ export function chooseMove(
 
 type Search = (fen: string, go: string, multipv: number) => Promise<SearchResult>;
 
+export interface Thought {
+  move: string | null;
+  /** How obvious the position was, from 0 to 1: the share of people who'd play the likeliest move. */
+  sure: number;
+}
+
 /** Everything a bot does on its turn. The caller supplies the two engines. */
 export async function think(
   bot: Bot,
@@ -595,9 +782,11 @@ export async function think(
   rng: () => number = Math.random,
   /** The longest it may think. Only the full-strength bot ever needs reining in. */
   budgetMs = 5000,
-): Promise<string | null> {
-  if (bot.level === 0)
-    return (await search(game.fen(), `nodes 400000 movetime ${Math.round(budgetMs)}`, 1)).best;
+): Promise<Thought> {
+  if (bot.level === 0) {
+    const go = `nodes 400000 movetime ${Math.round(budgetMs)}`;
+    return { move: (await search(game.fen(), go, 1)).best, sure: 0.5 };
+  }
   const moves = game.moves({ verbose: true });
   const legal = moves.map((m) => m.lan);
   const castles = is960(game.fen())
@@ -607,16 +796,51 @@ export async function think(
     const history = game.history({ verbose: true }).map((m) => m.lan);
     const favourite = openingMove(bot, history, rng);
     // In Chess960 the favourite may not exist.
-    if (favourite && legal.includes(favourite)) return favourite;
+    if (favourite && legal.includes(favourite)) return { move: favourite, sure: 1 };
   }
   const scores = await maia({ tokens: tokensOf(recentFens(game)), level: bot.level });
   const likely = chances(scores, legal, game.turn(), castles);
+  const sure = Math.max(...likely.values());
   const options = candidates(bot, likely);
-  if (bot.care === 0 || options.length < 2) return chooseMove(bot, game, likely, [], rng);
+  const checks = bot.care > 0 || BOLD.has(bot.temperament);
+  if (!checks || options.length < 2) return { move: chooseMove(bot, game, likely, [], rng), sure };
   const { lines } = await search(
     game.fen(),
     `nodes ${CHECK_NODES} searchmoves ${options.join(" ")}`,
     options.length,
   );
-  return chooseMove(bot, game, likely, lines, rng);
+  return { move: chooseMove(bot, game, likely, lines, rng), sure };
+}
+
+/** What a side is down in pieces before it even thinks about giving up. */
+const DOWN = 4;
+/** Below this chance of winning a game is over in all but name. Stronger players see it sooner. */
+const hopeless = (rating: number) => (rating < 1400 ? 0.04 : rating < 1900 ? 0.06 : 0.09);
+
+/**
+ * Whether the bot has had enough: far behind on pieces, and lost both now and a
+ * move ago, so a piece about to be won back doesn't count. With mate a move or
+ * two away it plays on, so you get to give it.
+ */
+export async function givesUp(bot: Bot, game: Chess, search: Search): Promise<boolean> {
+  const me = game.turn();
+  const down = game
+    .board()
+    .flat()
+    .reduce(
+      (n, p) => n + (!p || p.type === "k" ? 0 : VALUE[p.type] * (p.color === me ? -1 : 1)),
+      0,
+    );
+  if (down < DOWN || game.history().length < 12) return false;
+  const lost = async () => {
+    const { lines } = await search(game.fen(), "nodes 40000", 1);
+    const score = lines[0]?.score;
+    if (!score || (score.type === "mate" && score.value >= -2)) return false;
+    return winChance(score) < hopeless(bot.rating);
+  };
+  if (!(await lost())) return false;
+  const undone = [game.undo()!, game.undo()!];
+  const before = await lost();
+  undone.reverse().forEach((m) => game.move(m.lan));
+  return before;
 }

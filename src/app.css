@@ -1330,6 +1330,11 @@ dialog:has(.bots) {
 .bot[aria-pressed="true"] {
   background: var(--tint);
 }
+.job {
+  font-size: 0.8rem;
+  line-height: 1.2;
+  color: var(--soft);
+}
 .bot em {
   margin-top: 4px;
   padding: 2px 6px;
@@ -2835,6 +2840,14 @@ tr.none {
   width: 40%;
   height: 12%;
   background: var(--accent);
+}
+/* Every light room is white, so its tile shows more of the accent. */
+:root[data-scheme="light"] .roomlet {
+  background: color-mix(in srgb, var(--accent) 16%, var(--bg));
+}
+:root[data-scheme="light"] .roomlet b {
+  width: 68%;
+  height: 16%;
 }
 .swatch[aria-pressed="true"] .mini,
 .swatch[aria-pressed="true"] .roomlet {

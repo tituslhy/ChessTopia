@@ -5,7 +5,7 @@
  * is published by the Stockfish team. A maximum-likelihood fit over every
  * result then puts all the bots on that one scale.
  *
- *   npx tsx scripts/calibrate.ts <minutes> [gamesFile]
+ *   npx tsx scripts/calibrate.ts <minutes> [gamesFile] [bots to focus on, such as dex,raja]
  */
 import type { Chess } from "chess.js";
 import { newGame } from "../src/lib/rules";
@@ -21,6 +21,7 @@ const minutes = Number(process.argv[2] ?? 10);
 const file = process.argv[3] ?? "/tmp/calibration.jsonl";
 const ANCHORS = [1320, 1500, 1700, 1900, 2100, 2300, 2500, 2800];
 const LANES = 4;
+const only = process.argv[4]?.split(",");
 
 const players: Player[] = [
   ...BOTS.map((bot) => ({ key: bot.id, bot })),
@@ -38,7 +39,8 @@ const maia = loadMaia();
 
 async function pickMove(engine: NodeEngine, p: Player, game: Chess) {
   if (p.elo) return (await engine.search(game.fen(), `depth ${anchorDepth(p.elo)}`)).best;
-  return think(p.bot!, game, await maia, (fen, go, lines) => engine.search(fen, go, lines));
+  return (await think(p.bot!, game, await maia, (fen, go, lines) => engine.search(fen, go, lines)))
+    .move;
 }
 
 async function play(engines: NodeEngine[], white: Player, black: Player): Promise<Result> {
@@ -131,7 +133,10 @@ async function main() {
       if (n % 5 === 0) elo = fit(load()).elo;
       // The Kraken searches far longer than the rest, so it gets fewer games.
       const slow = Math.random() < 0.02 ? 0 : 1;
-      const a = players[Math.floor(Math.random() * (BOTS.length - slow))];
+      const pool = players
+        .slice(0, BOTS.length - slow)
+        .filter((p) => !only || only.includes(p.key));
+      const a = pool[Math.floor(Math.random() * pool.length)];
       const near = players
         .filter((p) => p !== a && (!slow || p.key !== "kraken"))
         .sort(

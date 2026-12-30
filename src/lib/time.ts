@@ -65,11 +65,17 @@ export function watchText(ms: number): string {
 export const lowMs = (tc: TimeControl) => Math.min(20_000, (tc?.min ?? 60) * 20_000);
 
 /** How long a bot pretends to think, so it feels like an opponent and not a vending machine. */
-export function botThinkMs(tc: TimeControl, leftMs: number, ply: number, roll: number): number {
-  if (!tc) return 500 + roll * 1300;
-  const share = leftMs / 45 + tc.inc * 600;
-  const pace = ply < 10 ? 0.35 : 0.4 + roll * 1.1;
-  return Math.max(120, Math.min(4500, share * pace));
+export function botThinkMs(
+  tc: TimeControl,
+  leftMs: number,
+  /** From 0, nobody would agree on a move, to 1, everyone would play the same one. */
+  sure: number,
+  roll: number,
+): number {
+  // Long games don't make for long waits: past a few seconds it stops being fun.
+  const usual = tc ? Math.min(3500, leftMs / 45 + tc.inc * 600) : 1500;
+  const hard = 0.2 + 1.6 * (1 - sure);
+  return Math.max(120, usual * hard * (0.6 + roll * 0.8));
 }
 
 export const dayKey = (d = new Date()) =>

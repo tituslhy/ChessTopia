@@ -142,6 +142,7 @@ function BotPicker({
                     )}
                     <BotFace bot={b} size={90} />
                     <strong>{b.name}</strong>
+                    <small className="job">{b.job}</small>
                     <span>
                       {b.rating} <small>{TEMPERAMENTS[b.temperament].label}</small>
                       {b === nearest && <em>Your level</em>}
@@ -154,7 +155,7 @@ function BotPicker({
         </div>
         <p className="plan">
           <strong>
-            {bot.name} · {mood.label}.
+            {bot.name} · {bot.job} · {mood.label}.
           </strong>{" "}
           {bot.style}. {mood.practise}.
         </p>
@@ -368,6 +369,7 @@ function Setup({ dropped }: { dropped: LiveGame | null }) {
               <Icon name="rating" />
               {bot.rating} · {TEMPERAMENTS[bot.temperament].label}
             </strong>
+            <small className="job">{bot.job}</small>
             <p>{bot.tagline}</p>
             <button className="quiet" onClick={() => show("bots")}>
               Change bot <Icon name="down" />

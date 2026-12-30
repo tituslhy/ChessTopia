@@ -2,7 +2,7 @@ import { newGame } from "./rules";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { botById } from "./bots";
 import { isAbort } from "./engine";
-import { botMove, resetEngine } from "./engines";
+import { botGivesUp, botMove, resetEngine } from "./engines";
 import { openingOf, useOpenings } from "./openings";
 import { gradesOf, noteOf, positions, type Grade } from "./review";
 import { finishGame, flagVerdict, verdict } from "./results";
@@ -10,6 +10,8 @@ import { play, playMove } from "./sound";
 import { getState, NO_HELP, setState, type LiveGame } from "./store";
 import { botThinkMs, lowMs } from "./time";
 import { useInsights, useThreat } from "./useInsights";
+
+const clamp = (ms: number) => Math.max(100, Math.min(5000, ms));
 
 /** Everything that happens while a game against a bot is running. */
 export function useGame(live: LiveGame, viewed: string) {
@@ -139,20 +141,33 @@ export function useGame(live: LiveGame, viewed: string) {
     pushRef.current = push;
   }, [push]);
 
+  const endRef = useRef(() => {});
+  useEffect(() => {
+    endRef.current = () => {
+      // It may have been taken back or left in the meantime.
+      const now = getState().live;
+      if (now?.id === live.id && now.moves === moves) end("win", `${bot.name} resigned`, stopped());
+    };
+  });
+
   // ── The bot's turn ──
   useEffect(() => {
     if (over || paused || turn === color) return;
     const abort = new AbortController();
     const started = Date.now();
     let timer = 0;
-    const think = botThinkMs(live.tc, live.clocks[turn], moves.length, Math.random());
     const budget = live.tc ? live.clocks[turn] / 30 + live.tc.inc * 600 : 5000;
-    botMove(bot, startFen, moves, abort.signal, Math.max(100, Math.min(5000, budget)))
-      .then((move) => {
+    // Nobody resigns to an opponent who is about to run out of time.
+    const mayResign = !live.playOn && (!live.tc || live.clocks[color] > lowMs(live.tc));
+    const resigns = mayResign ? botGivesUp(bot, startFen, moves, abort.signal) : false;
+    const answer = botMove(bot, startFen, moves, abort.signal, clamp(budget));
+    Promise.all([resigns, answer])
+      .then(([resigned, { move, sure }]) => {
         if (!move || abort.signal.aborted) return;
         setEngineError(false);
+        const think = botThinkMs(live.tc, live.clocks[turn], resigned ? 0.3 : sure, Math.random());
         timer = window.setTimeout(
-          () => pushRef.current(move),
+          () => (resigned ? endRef.current() : pushRef.current(move)),
           Math.max(0, think - (Date.now() - started)),
         );
       })

@@ -128,15 +128,18 @@ export const canResume = (g: GameRecord) =>
 const isFrom = (c: RetryCard, gameId: string) =>
   c.source === "game" && c.id.slice(0, c.id.lastIndexOf("-")) === gameId;
 
+export const resigned = (g: GameRecord) => g.reason.endsWith("resigned");
+
 export function resumeGame(s: State, g: GameRecord): State {
   const myTurn = (g.moves.length % 2 === 0) === (g.color === "w");
-  const drop = g.reason === "You resigned" ? 0 : myTurn ? 2 : 1;
+  const drop = resigned(g) ? 0 : myTurn ? 2 : 1;
   const { id, botId, color, tc, rated, shuffle, assists, startFen } = g;
   const moves = drop ? g.moves.slice(0, -drop) : g.moves;
   const live: LiveGame = {
     ...{ id, botId, color, tc, rated, shuffle, assists, startFen, moves },
     at: Date.now(),
     clocks: g.clocks!,
+    ...(resigned(g) && g.result === "win" && { playOn: true }),
   };
   // The game isn't over after all, so its mistakes aren't settled yet either.
   const retry = s.puzzles.retry.filter((c) => !isFrom(c, id));
