@@ -9,6 +9,8 @@ import {
   type GameRecord,
   type LiveGame,
   type MoveNote,
+  type RatingEntry,
+  type RatingEvent,
   type RatingKey,
   type RetryCard,
   type State,
@@ -19,10 +21,61 @@ export const BOT_RD = 50;
 const DAY = 86_400_000;
 export const RETRY_DAYS = [1, 3, 7, 21];
 
-export function currentRating(s: State, key: RatingKey, now = Date.now()) {
-  const entry = s.ratings[key];
-  return { ...entry, ...afterBreak(entry, (now - entry.at) / DAY) };
+const rested = (entry: RatingEntry, now: number): RatingEntry => ({
+  ...entry,
+  ...afterBreak(entry, (now - entry.at) / DAY),
+});
+export const currentRating = (s: State, key: RatingKey, now = Date.now()) =>
+  rested(s.ratings[key], now);
+
+/** The rating after one event. */
+export function after(was: RatingEntry, e: RatingEvent): RatingEntry {
+  if (e.set)
+    return {
+      ...newRating(e.r, PICKED_RD),
+      ...{ at: e.t, since: e.t, games: was.games, start: e.r, peak: e.r, low: e.r },
+    };
+  const before = rested(was, e.t);
+  const next = updateRating(before, { r: e.vs![0], rd: e.vs![1] }, e.score!);
+  const pace = e.pace ?? 1;
+  if (pace !== 1 && next.r > before.r) next.r = before.r + Math.max(1, (next.r - before.r) * pace);
+  const shown = Math.round(next.r);
+  return {
+    ...next,
+    at: e.t,
+    games: before.games + 1,
+    start: before.start,
+    peak: Math.max(before.peak, shown),
+    low: Math.min(before.low, shown),
+    since: before.since,
+  };
 }
+
+const KEEP = 4000;
+/** Two devices can be this many results apart and still be worked out exactly. */
+const DETAILED = 500;
+export function trimHistory(all: RatingEvent[]): RatingEvent[] {
+  const kept = all.slice(-KEEP);
+  for (let i = kept.length - DETAILED - 1; i >= 0 && kept[i].was; i--) {
+    const { t, key, r } = kept[i];
+    kept[i] = { t, key, r };
+  }
+  return kept;
+}
+
+/** Remember what was removed on purpose. */
+function bury(s: State, ids: string[], now = Date.now()): State {
+  if (!ids.length) return s;
+  const gone = { ...s.gone, ...Object.fromEntries(ids.map((id) => [id, now])) };
+  return { ...s, gone: trimGone(gone) };
+}
+export const trimGone = (gone: Record<string, number>) =>
+  Object.fromEntries(
+    Object.entries(gone)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 2000),
+  );
+export const levelId = (e: { key: RatingKey; t: number }) => `level ${e.key} ${e.t}`;
 
 function rate(
   s: State,
@@ -33,27 +86,18 @@ function rate(
   /** Stretches or shrinks a gain. Losses are never scaled, and a gain is always at least 1. */
   pace = 1,
 ) {
-  const before = currentRating(s, key, now);
-  const after = updateRating(before, them, score);
-  if (pace !== 1 && after.r > before.r)
-    after.r = before.r + Math.max(1, (after.r - before.r) * pace);
-  const shown = Math.round(after.r);
-  const entry = {
-    ...after,
-    at: now,
-    games: before.games + 1,
-    start: before.start,
-    peak: Math.max(before.peak, shown),
-    low: Math.min(before.low, shown),
-    since: before.since,
-  };
+  const was = s.ratings[key];
+  const event: RatingEvent = { t: now, key, r: 0, vs: [them.r, them.rd], score, was };
+  if (pace !== 1) event.pace = pace;
+  const entry = after(was, event);
+  event.r = Math.round(entry.r);
   return {
-    delta: shown - Math.round(before.r),
-    after: shown,
+    delta: event.r - Math.round(was.r),
+    after: event.r,
     state: {
       ...s,
       ratings: { ...s.ratings, [key]: entry },
-      history: [...s.history, { t: now, key, r: shown }].slice(-4000),
+      history: trimHistory([...s.history, event]),
     } satisfies State,
   };
 }
@@ -101,14 +145,13 @@ export const PICKED_RD = 170;
 /** Start the chosen ratings over from a level the player names. Games and other ratings stay. */
 export function setLevels(s: State, keys: RatingKey[], level: number, now = Date.now()): State {
   const r = Math.round(Math.max(MIN_RATING, Math.min(3200, level)));
+  const marks = keys.map((key): RatingEvent => ({
+    ...{ t: now, key, r, set: true },
+    was: s.ratings[key],
+  }));
   const ratings = { ...s.ratings };
-  for (const key of keys)
-    ratings[key] = {
-      ...newRating(r, PICKED_RD),
-      ...{ at: now, since: now, games: s.ratings[key].games, start: r, peak: r, low: r },
-    };
-  const marks = keys.map((key) => ({ t: now, key, r }));
-  return { ...s, ratings, history: [...s.history, ...marks].slice(-4000) };
+  for (const e of marks) ratings[e.key] = after(e.was!, e);
+  return { ...s, ratings, history: trimHistory([...s.history, ...marks]) };
 }
 
 /** One rating's chart: where it began, then every result. Only the latest `most` are kept. */
@@ -128,7 +171,8 @@ export function undoLevels(s: State, keys: RatingKey[], before: State): State {
   for (const key of keys) ratings[key] = before.ratings[key];
   const set = (h: State["history"][number]) =>
     keys.includes(h.key) && h.t === s.ratings[h.key].since;
-  return { ...s, ratings, history: s.history.filter((h) => !set(h)) };
+  const undone = s.history.filter(set).map(levelId);
+  return bury({ ...s, ratings, history: s.history.filter((h) => !set(h)) }, undone);
 }
 
 /** A practice game with take backs can go on after it ends, unless the clock ended it. */
@@ -159,8 +203,9 @@ export function resumeGame(s: State, g: GameRecord): State {
   };
   // The game isn't over after all, so its mistakes aren't settled yet either.
   const retry = s.puzzles.retry.filter((c) => !isFrom(c, id));
+  const dropped = s.puzzles.retry.filter((c) => isFrom(c, id)).map((c) => c.id);
   return {
-    ...s,
+    ...bury(s, dropped),
     live,
     games: s.games.filter((x) => x.id !== id),
     puzzles: { ...s.puzzles, retry },
@@ -204,7 +249,10 @@ export function recordPuzzle(
   const retry =
     solved || hasCard
       ? z.retry
-      : [...z.retry, { ...p, source: "puzzle" as const, step: 0, due: now + DAY * RETRY_DAYS[0] }];
+      : [
+          ...z.retry,
+          { ...p, source: "puzzle" as const, step: 0, due: now + DAY * RETRY_DAYS[0], at: now },
+        ];
   return {
     delta,
     state: {
@@ -224,24 +272,26 @@ export function recordPuzzle(
 
 /** Right answer: see it again later, further out each time. Wrong answer: back to tomorrow. */
 export function reviewCard(s: State, id: string, solved: boolean, now = Date.now()): State {
+  const done: string[] = [];
   const retry = s.puzzles.retry.flatMap((c) => {
     if (c.id !== id) return [c];
     const step = solved ? c.step + 1 : 0;
-    if (step >= RETRY_DAYS.length) return [];
-    return [{ ...c, step, due: now + DAY * RETRY_DAYS[step] }];
+    if (step >= RETRY_DAYS.length) return (done.push(id), []);
+    return [{ ...c, step, due: now + DAY * RETRY_DAYS[step], at: now }];
   });
-  return { ...s, puzzles: { ...s.puzzles, retry } };
+  return bury({ ...s, puzzles: { ...s.puzzles, retry } }, done, now);
 }
 
 export function addCards(s: State, cards: RetryCard[]): State {
   const have = new Set(s.puzzles.retry.map((c) => c.id));
-  const fresh = cards.filter((c) => !have.has(c.id));
+  const at = Date.now();
+  const fresh = cards.filter((c) => !have.has(c.id)).map((c) => ({ ...c, at }));
   return { ...s, puzzles: { ...s.puzzles, retry: [...s.puzzles.retry, ...fresh].slice(-500) } };
 }
 
 export function removeCard(s: State, id: string): State {
   const retry = s.puzzles.retry.filter((c) => c.id !== id);
-  return { ...s, puzzles: { ...s.puzzles, retry } };
+  return bury({ ...s, puzzles: { ...s.puzzles, retry } }, [id]);
 }
 
 /** File a finished review and, if the game is waiting for it, the puzzles that come out of it. */

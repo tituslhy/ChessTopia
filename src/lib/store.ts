@@ -85,6 +85,8 @@ export interface RetryCard {
   source: "puzzle" | "game";
   step: number;
   due: number;
+  /** When it was added or last answered. Older cards don't have it. */
+  at?: number;
 }
 
 export interface Settings {
@@ -116,11 +118,46 @@ export interface RatingEntry extends Rating {
   since?: number;
 }
 
+/**
+ * One result, or a level picked by hand. The details let two devices that both
+ * played work their results out again, in order. Old and long-gone ones have only `r`.
+ */
+export interface RatingEvent {
+  t: number;
+  key: RatingKey;
+  r: number;
+  /** The opponent's rating and its uncertainty. */
+  vs?: [r: number, rd: number];
+  score?: number;
+  pace?: number;
+  /** Picked by hand. */
+  set?: true;
+  /** The whole rating just before. */
+  was?: RatingEntry;
+}
+
+/** Totals that two devices both add to. */
+export type Totals = Pick<State["puzzles"], "themes" | "days">;
+
+export interface SyncMemory {
+  device: string;
+  /** The online save this device last saw, and what every device last sent to it. */
+  version?: string;
+  from: Record<string, string>;
+  /** The totals in that save. Null: unknown, so nothing may be counted twice. */
+  base: Totals | null;
+  /** Something sent without hearing back. It may have arrived. */
+  sent?: { id: string; base: Totals };
+  /** A short print of that save, to see if there's anything to send. */
+  print?: string;
+  at?: number;
+}
+
 export interface State {
   v: 1;
   welcomed: boolean;
   ratings: Record<RatingKey, RatingEntry>;
-  history: { t: number; key: RatingKey; r: number }[];
+  history: RatingEvent[];
   games: GameRecord[];
   live: LiveGame | null;
   lastSetup: GameSetup;
@@ -138,6 +175,12 @@ export interface State {
   settings: Settings;
   /** Set once a save has started matching its board. After that the room is the player's choice. */
   look: 3;
+  /** When settings or style last changed on any device. */
+  prefsAt?: number;
+  /** Removed cards and undone levels, and when, so another device doesn't bring them back. */
+  gone?: Record<string, number>;
+  /** This device only. Never leaves it. */
+  sync?: SyncMemory;
 }
 
 const KEY = "chesstopia.v1";
@@ -302,7 +345,15 @@ export function getState(): State {
 }
 
 export function setState(change: (s: State) => State) {
-  state = change(state);
+  const before = state;
+  const next = change(before);
+  const picked = next.settings !== before.settings || next.style !== before.style;
+  replaceState(picked ? { ...next, prefsAt: Date.now() } : next);
+}
+
+/** Like setState, for a state that brings its own times with it. */
+export function replaceState(next: State) {
+  state = next;
   if (typeof localStorage !== "undefined") {
     try {
       localStorage.setItem(KEY, JSON.stringify(state));
@@ -328,14 +379,13 @@ if (typeof window !== "undefined") {
   });
 }
 
+export function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+}
+
 export function useStore<T>(select: (s: State) => T): T {
-  return useSyncExternalStore(
-    (l) => {
-      listeners.add(l);
-      return () => listeners.delete(l);
-    },
-    () => select(state),
-  );
+  return useSyncExternalStore(subscribe, () => select(state));
 }
 
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);

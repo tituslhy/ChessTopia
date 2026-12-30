@@ -1,8 +1,9 @@
-import { useRef, useState } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import { Board, boardStyle } from "../components/Board";
 import { Piece } from "../components/Piece";
 import { Chips, Icon, Toggle } from "../components/ui";
 import { getState, readSave, setState, useStore, type Settings } from "../lib/store";
+import { restoreSave, syncNow, syncPhase, watchSync } from "../lib/sync";
 import {
   boardTheme,
   BOARDS,
@@ -210,9 +211,8 @@ function Backup() {
   const file = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState("");
   const save = () => {
-    const url = URL.createObjectURL(
-      new Blob([JSON.stringify(getState())], { type: "application/json" }),
-    );
+    const { sync: _, ...mine } = getState();
+    const url = URL.createObjectURL(new Blob([JSON.stringify(mine)], { type: "application/json" }));
     const a = document.createElement("a");
     a.href = url;
     a.download = `chesstopia-${dayKey()}.json`;
@@ -222,16 +222,13 @@ function Backup() {
   const restore = async (f: File) => {
     const next = readSave(await f.text());
     if (!next) return setMessage("That file isn't a ChessTopia backup. Nothing was changed.");
-    setState(() => next);
+    restoreSave(next);
     setMessage("Restored.");
   };
   return (
     <section className="panel">
       <h2>Your data</h2>
-      <p>
-        Ratings, games and puzzles live on this device only. Save a file now and then, or to move to
-        another phone. Restoring replaces what's here.
-      </p>
+      <SyncStatus />
       <div className="row">
         <button className="quiet" onClick={save}>
           Save a backup
@@ -253,5 +250,43 @@ function Backup() {
       />
       {message && <p role="status">{message}</p>}
     </section>
+  );
+}
+
+function SyncStatus() {
+  const phase = useSyncExternalStore(watchSync, syncPhase);
+  const at = useStore((s) => s.sync?.at);
+  if (phase === "off")
+    return (
+      <p>
+        Ratings, games and puzzles live on this device only. Save a file now and then, or to move to
+        another phone. Restoring replaces what's here.
+      </p>
+    );
+  const when = at
+    ? new Date(at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })
+    : "";
+  const last = when ? ` Last time: ${when}.` : "";
+  const words = {
+    busy: "Matching up with your other devices…",
+    done: `Your devices match.${last}`,
+    offline: `No signal. Everything is saved here and catches up later.${last}`,
+    signedout: "You're signed out, so this device isn't matched with your others.",
+    problem: `Couldn't reach your online save. Everything is still saved here.${last}`,
+  }[phase];
+  return (
+    <>
+      <p role="status">{words}</p>
+      <p>Restoring a backup adds its games to what's online.</p>
+      {phase === "signedout" ? (
+        <button className="primary" onClick={() => location.reload()}>
+          Sign in again
+        </button>
+      ) : (
+        <button className="quiet" disabled={phase === "busy"} onClick={() => void syncNow()}>
+          Match now
+        </button>
+      )}
+    </>
   );
 }

@@ -4,7 +4,7 @@
  * - Built files (their names change with their content) and the engine: saved copy first.
  * - Puzzles: saved copy straight away, refreshed in the background.
  */
-const CACHE = "chesstopia-3";
+const CACHE = "chesstopia-4";
 const CORE = ["/", "/manifest.webmanifest", "/icon.svg", "/puzzles/index.json", "/openings.json"];
 const ENGINE = ["/engine/stockfish-19-lite-single.js", "/engine/stockfish-19-lite-single.wasm"];
 
@@ -62,6 +62,8 @@ async function fetchAndSave(request) {
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== location.origin) return;
+  // Syncing always asks the server itself. An old answer would be worse than none.
+  if (url.pathname.startsWith("/api/")) return;
   if (e.request.mode === "navigate") {
     e.respondWith(openPage());
   } else if (url.pathname.startsWith("/puzzles/")) {

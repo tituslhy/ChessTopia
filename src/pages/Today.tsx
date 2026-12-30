@@ -50,6 +50,12 @@ function Welcome() {
           </button>
         ))}
       </div>
+      <p>
+        Played here before?{" "}
+        <button className="link" onClick={() => go("style")}>
+          Restore a backup
+        </button>
+      </p>
     </section>
   );
 }

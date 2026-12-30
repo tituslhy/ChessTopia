@@ -13,7 +13,7 @@ A daily chess gym for your phone: puzzles at your level, bots with real personal
 - **Looks.** Light, dark or the same as your device, with 12 boards, 6 piece sets, 8 piece colours and 6 rooms in any mix.
 - **Offline.** After the first visit it works without signal. Add it to your home screen.
 
-Everything you do is stored in your browser. Save a backup under Style.
+Everything you do is stored in your browser, and online too if you host it with syncing. Save a backup under Style.
 
 ## Run it
 
@@ -24,7 +24,7 @@ npm test
 npm run build    # static site in dist/
 ```
 
-It is a static site, so any static host will do. No server and no keys.
+It needs no server and no keys. To play on several devices behind a password, see [docs/hosting.md](docs/hosting.md).
 
 ## Scripts
 

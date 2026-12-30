@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { saveForOffline } from "./lib/engines";
 import { getState } from "./lib/store";
+import { startSyncing } from "./lib/sync";
 import { applyRoom } from "./lib/themes";
 import "./app.css";
 
@@ -15,6 +16,7 @@ createRoot(document.getElementById("root")!).render(
   </StrictMode>,
 );
 
+if (import.meta.env.PROD) startSyncing();
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
   const sw = navigator.serviceWorker;
   window.addEventListener("load", () => void sw.register("/sw.js"));
