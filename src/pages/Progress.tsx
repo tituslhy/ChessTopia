@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { GameList } from "../components/GameList";
+import { GameRatings } from "../components/GameRatings";
 import { RatingChart } from "../components/RatingChart";
 import { Icon } from "../components/ui";
 import { botById, TEMPERAMENTS, type Temperament } from "../lib/bots";
@@ -187,6 +188,8 @@ export function Progress({ show }: { show?: string }) {
         </details>
         <LevelForm of={key} />
       </section>
+
+      <GameRatings />
 
       <div className="columns">
         <section className="panel">

@@ -2886,6 +2886,67 @@ tr.none {
   display: block;
 }
 
+.stats.six {
+  grid-template-columns: repeat(6, 1fr);
+}
+.stats.six > * {
+  display: grid;
+  align-content: start;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--raised);
+  box-shadow: var(--edge);
+  text-align: left;
+}
+.stats.six button span {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.stats.six button:hover strong {
+  color: var(--accent);
+}
+@media (width < 720px) {
+  .stats.six {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+.histogram figcaption {
+  color: var(--soft);
+  font-size: 0.875rem;
+  margin-bottom: 8px;
+}
+.histogram ol {
+  display: flex;
+  gap: 2px;
+}
+.histogram li {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 72px;
+}
+.histogram button {
+  display: flex;
+  align-items: flex-end;
+  width: 100%;
+  height: 110px;
+  border-bottom: 1px solid var(--line);
+}
+.histogram i {
+  width: 100%;
+  border-radius: 4px 4px 0 0;
+  background: var(--accent);
+}
+.histogram button:hover i {
+  opacity: 0.75;
+}
+.histogram span {
+  display: block;
+  height: 1.5em;
+  font-size: 0.75rem;
+  color: var(--soft);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
 .games-page {
   max-width: 760px;
 }

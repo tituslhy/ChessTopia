@@ -83,12 +83,16 @@ export function botGivesUp(
   bot: Bot,
   startFen: string | undefined,
   moves: string[],
+  shortOfTime: boolean,
   signal: AbortSignal,
 ): Promise<boolean> {
   const game = newGame(startFen);
   moves.forEach((m) => game.move(m));
-  return givesUp(bot, game, (fen, go, multipv) =>
-    engineFor("bot").search(fen, go, { multipv, signal }),
+  return givesUp(
+    bot,
+    game,
+    (fen, go, multipv) => engineFor("bot").search(fen, go, { multipv, signal }),
+    shortOfTime,
   );
 }
 

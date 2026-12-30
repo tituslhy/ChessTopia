@@ -14,7 +14,17 @@ import {
 import { chances, MOVE_SLOTS, recentFens, slotOf, tokensOf } from "../src/lib/maia";
 import { loadMaia } from "../scripts/maia-node";
 import { lineFor, momentOf, VOICES, type Moment } from "../src/lib/banter";
-import { answerTo, features, gain, punishment, reasons, standing, judge } from "../src/lib/why";
+import {
+  answerTo,
+  features,
+  gain,
+  punishment,
+  reasons,
+  standing,
+  judge,
+  overScore,
+} from "../src/lib/why";
+import { histogram, summary } from "../src/lib/stats";
 import { newGame, shuffledFen, squaresOf } from "../src/lib/rules";
 import { afterBreak, newRating, stakes, updateRating, type Rating } from "../src/lib/rating";
 import { paceFactor, targetMs } from "../src/lib/pace";
@@ -39,6 +49,8 @@ import {
   isSacrifice,
   mistakesToCards,
   pickMistakes,
+  canRate,
+  scoreText,
   noteOf,
   positions,
 } from "../src/lib/review";
@@ -303,6 +315,23 @@ describe("bots", () => {
       lines: [{ multipv: 1, depth: 9, score: cp(-2000), pv: ["a2a3"] }],
     }));
     expect(g.fen()).toBe(game().fen());
+  });
+  it("play on against somebody short of time until only king and pawns are left", async () => {
+    const lost = async () => ({
+      best: null,
+      lines: [{ multipv: 1, depth: 9, score: { type: "cp" as const, value: -2000 }, pv: ["a2a3"] }],
+    });
+    const after = (fen: string) => {
+      const g = new Chess(fen);
+      for (const m of "g1h1 g8h8 h1g1 h8g8 g1h1 g8h8 h1g1 h8g8 g1h1 g8h8 h1g1 h8g8 g1h1".split(" "))
+        g.move(m);
+      return g;
+    };
+    const bare = () => after("6k1/6pp/8/8/8/QR6/8/6K1 w - - 0 1");
+    const knight = () => after("6k1/n5pp/8/8/8/QR6/8/6K1 w - - 0 1");
+    expect(await givesUp(botById("raja"), bare(), lost, true)).toBe(true);
+    expect(await givesUp(botById("raja"), knight(), lost, true)).toBe(false);
+    expect(await givesUp(botById("raja"), knight(), lost)).toBe(true);
   });
   it("have different tastes: attackers want the check, turtles want to castle", () => {
     const c = new Chess("r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 2 3");
@@ -789,6 +818,37 @@ describe("clocks and options", () => {
   });
 });
 
+describe("summing up game ratings", () => {
+  it("finds the middle, the average and the spread", () => {
+    expect(summary([])).toBeNull();
+    expect(summary([1500])).toMatchObject({ n: 1, median: 1500, sd: null });
+    const s = summary([1600, 1500, 1700, 2000])!;
+    expect(s).toMatchObject({ n: 4, min: 1500, max: 2000, mean: 1700, median: 1650 });
+    expect(s.sd).toBeCloseTo(216.02, 1);
+  });
+  it("keeps the empty steps in a histogram", () => {
+    expect(histogram([1500, 1500, 1600], 50)).toEqual([
+      { at: 1500, n: 2 },
+      { at: 1550, n: 0 },
+      { at: 1600, n: 1 },
+    ]);
+  });
+  it("only counts games that are long enough and were played without help", () => {
+    const game = (n: number, over = {}) =>
+      ({
+        moves: Array(n).fill("e2e4"),
+        color: "w",
+        rated: true,
+        assists: {},
+        ...over,
+      }) as unknown as GameRecord;
+    expect(canRate(game(19))).toBe(true);
+    expect(canRate(game(18))).toBe(false);
+    expect(canRate(game(19, { color: "b" }))).toBe(false);
+    expect(canRate(game(40, { rated: false, assists: { hints: true } }))).toBe(false);
+  });
+});
+
 describe("which mistakes become puzzles", () => {
   it("leaves out a move that kept you well ahead", () => {
     const moves = ["e2e4", "e7e5", "g1f3", "b8c6"];
@@ -880,6 +940,11 @@ describe("saying why a move is best", () => {
     expect(answerTo(black, "b5b4", "w")).toBe(
       "Black's best answer is b4, attacking your knight on c3.",
     );
+  });
+  it("shows the result once it's checkmate, and a count before that", () => {
+    const mated = "rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3";
+    expect(scoreText(overScore(mated)!)).toBe("0–1");
+    expect(scoreText({ type: "mate", value: 1 })).toBe("M1");
   });
   it("puts a score into words for either side", () => {
     expect(standing(cp(-900), "b")).toBe("winning");

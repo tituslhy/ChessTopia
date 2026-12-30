@@ -204,9 +204,10 @@ export function useGame(live: LiveGame, viewed: string) {
     const started = Date.now();
     let timer = 0;
     const budget = live.tc ? live.clocks[turn] / 30 + live.tc.inc * 600 : 5000;
-    // Nobody resigns to an opponent who is about to run out of time.
-    const mayResign = !live.playOn && (!live.tc || live.clocks[color] > lowMs(live.tc));
-    const resigns = mayResign ? botGivesUp(bot, startFen, moves, abort.signal) : false;
+    // Nobody resigns to an opponent who may well run out of time first.
+    const low = live.tc !== null && live.clocks[color] <= lowMs(live.tc);
+    const mayFlag = low && (!live.tc?.inc || live.clocks[color] < 3000);
+    const resigns = !live.playOn && !mayFlag && botGivesUp(bot, startFen, moves, low, abort.signal);
     const answer = botMove(bot, startFen, moves, abort.signal, clamp(budget));
     Promise.all([resigns, answer])
       .then(([resigned, { move, sure }]) => {

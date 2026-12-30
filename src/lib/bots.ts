@@ -820,9 +820,15 @@ const hopeless = (rating: number) => (rating < 1400 ? 0.04 : rating < 1900 ? 0.0
 /**
  * Whether the bot has had enough: far behind on pieces, and lost both now and a
  * move ago, so a piece about to be won back doesn't count. With mate a move or
- * two away it plays on, so you get to give it.
+ * two away it plays on, so you get to give it. Against somebody short of time it
+ * plays on too, like anyone would, until it has nothing left but its king and pawns.
  */
-export async function givesUp(bot: Bot, game: Chess, search: Search): Promise<boolean> {
+export async function givesUp(
+  bot: Bot,
+  game: Chess,
+  search: Search,
+  shortOfTime = false,
+): Promise<boolean> {
   const me = game.turn();
   const down = game
     .board()
@@ -832,6 +838,11 @@ export async function givesUp(bot: Bot, game: Chess, search: Search): Promise<bo
       0,
     );
   if (down < DOWN || game.history().length < 12) return false;
+  const fights = game
+    .board()
+    .flat()
+    .some((p) => p?.color === me && p.type !== "p" && p.type !== "k");
+  if (shortOfTime && fights) return false;
   const lost = async () => {
     const { lines } = await search(game.fen(), "nodes 40000", 1);
     const score = lines[0]?.score;

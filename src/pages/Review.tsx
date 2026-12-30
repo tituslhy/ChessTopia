@@ -10,6 +10,7 @@ import {
   accuracy,
   finishedReview,
   gameRating,
+  myGameRating,
   GRADES,
   gradesOf,
   mistakesToCards,
@@ -335,7 +336,7 @@ function Overview({
     {
       side: mine as 0 | 1,
       name: "You",
-      rating: helped ? null : gameRating(notes, mine, game.ratingAfter ?? usual),
+      rating: myGameRating(game, notes, usual),
     },
     {
       side: (1 - mine) as 0 | 1,

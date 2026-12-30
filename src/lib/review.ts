@@ -121,6 +121,11 @@ export function accuracy(notes: MoveNote[], side: 0 | 1): number | null {
 const TYPICAL = { at: 1500, accuracy: 86.2, perPoint: 0.0044, spread: 6.1 };
 /** How far one good or bad day can stray from a player's rating. */
 const FORM = 600;
+const DOUBT = TYPICAL.spread / TYPICAL.perPoint;
+/** How much of a game rating comes from the game. The rest is the player's usual rating. */
+export const FROM_THE_GAME = FORM ** 2 / (FORM ** 2 + DOUBT ** 2);
+/** Fewer moves than this say nothing about anybody's level. */
+const ENOUGH_MOVES = 10;
 
 /**
  * Roughly the rating someone played at. One game says little, so this starts
@@ -129,12 +134,22 @@ const FORM = 600;
 export function gameRating(notes: MoveNote[], side: 0 | 1, usual: number): number | null {
   const got = accuracy(notes, side);
   const moves = notes.filter((_, i) => i % 2 === side).length;
-  if (got === null || moves < 10) return null;
-  const { at, accuracy: typical, perPoint, spread } = TYPICAL;
+  if (got === null || moves < ENOUGH_MOVES) return null;
+  const { at, accuracy: typical, perPoint } = TYPICAL;
   const shown = Math.max(100, Math.min(3200, at + (got - typical) / perPoint));
-  const doubt = spread / perPoint;
-  const trust = FORM ** 2 / (FORM ** 2 + doubt ** 2);
-  return Math.round((usual + (shown - usual) * trust) / 50) * 50;
+  return Math.round((usual + (shown - usual) * FROM_THE_GAME) / 50) * 50;
+}
+
+/** Whether the player's side of a game can get a rating: long enough, and played without help. */
+export function canRate(game: GameRecord): boolean {
+  const helped = !game.rated && Object.values(game.assists ?? {}).some(Boolean);
+  const mine = Math.ceil((game.moves.length - (game.color === "w" ? 0 : 1)) / 2);
+  return !helped && mine >= ENOUGH_MOVES;
+}
+
+export function myGameRating(game: GameRecord, notes: MoveNote[], usual: number): number | null {
+  if (!canRate(game)) return null;
+  return gameRating(notes, game.color === "w" ? 0 : 1, game.ratingAfter ?? usual);
 }
 
 export function positions(game: Pick<GameRecord, "startFen" | "moves">): string[] {
@@ -251,6 +266,8 @@ export function pickMistakes(game: GameRecord, notes: MoveNote[], rating: number
 }
 
 export const scoreText = (s: Score) => {
+  // Half a move from mate means it is on the board.
+  if (s.type === "mate" && Math.abs(s.value) === 0.5) return s.value > 0 ? "1–0" : "0–1";
   if (s.type === "mate")
     return s.value === 0 ? "#" : `${s.value > 0 ? "" : "-"}M${Math.ceil(Math.abs(s.value))}`;
   const pawns = (s.value / 100).toFixed(1);
