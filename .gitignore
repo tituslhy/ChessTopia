@@ -1,3 +1,7 @@
+.claude/
+.codex/
+
+**.pyc
 node_modules
 dist
 .vercel
