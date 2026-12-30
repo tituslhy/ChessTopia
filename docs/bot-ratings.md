@@ -24,7 +24,7 @@ An earlier version used Stockfish with random mistakes, and it played moves no p
 ## Method
 
 1. Bots played each other and eight strength-limited versions of Stockfish, set from 1320 to 2800 with its `UCI_Elo` option.
-2. A maximum-likelihood fit put every bot on Stockfish's scale. It covers 1,814 games from 30 December. For the 13 bots whose play didn't change, it also counts their result from 29 December.
+2. A maximum-likelihood fit put every bot on Stockfish's scale. It covers 1,929 games from 30 December. For the 13 bots whose play didn't change, it also counts their result from 29 December.
 3. Each bot has a rating it is meant to have. Where the measurement was too far off, the bot's play was adjusted and it was measured again, without its older games.
 
 Run it again with `npx tsx scripts/calibrate.ts 10 games.jsonl`. Add bot ids, such as `dex,raja`, to measure only those. Do that whenever you change how a bot plays.
@@ -35,33 +35,33 @@ The ± is a 95% range from the fit. The games are those from 30 December.
 
 | Bot             | Level               | Style       | Listed | Measured     | Games |
 | --------------- | ------------------- | ----------- | ------ | ------------ | ----- |
-| Pip             | Just starting       | Trickster   | 850    | 910 ± 107    | 83    |
+| Pip             | Just starting       | Trickster   | 850    | 911 ± 107    | 83    |
 | Rocket          | Just starting       | Attacker    | 1000   | 1056 ± 95    | 66    |
 | Shelly          | Just starting       | Turtle      | 1050   | 1022 ± 88    | 33    |
 | Mabel           | Just starting       | Trader      | 1150   | 1169 ± 83    | 35    |
 | Ziggy           | Casual              | Trickster   | 1300   | 1343 ± 103   | 53    |
 | Bruno           | Casual              | Turtle      | 1350   | 1313 ± 73    | 50    |
-| Blaze           | Casual              | Attacker    | 1350   | 1386 ± 104   | 47    |
+| Blaze           | Casual              | Attacker    | 1350   | 1387 ± 104   | 47    |
 | Olive           | Casual              | All-rounder | 1350   | 1378 ± 82    | 15    |
-| Uncle Heng      | Casual              | Trader      | 1400   | 1397 ± 76    | 22    |
-| Dex             | Improving           | Attacker    | 1500   | 1555 ± 80    | 79    |
-| Penny           | Improving           | Trader      | 1500   | 1512 ± 82    | 39    |
-| Mortimer        | Improving           | Turtle      | 1550   | 1519 ± 88    | 37    |
-| Juno            | Improving           | Trickster   | 1600   | 1617 ± 85    | 74    |
-| Saffron         | Club players        | All-rounder | 1700   | 1731 ± 70    | 33    |
-| Raja            | Club players        | Attacker    | 1700   | 1678 ± 85    | 69    |
-| Greta           | Club players        | Turtle      | 1750   | 1737 ± 66    | 50    |
-| Otto            | Club players        | Trader      | 1750   | 1787 ± 68    | 50    |
-| Fig             | Club players        | Trickster   | 1750   | 1816 ± 79    | 85    |
-| Farah           | Strong club players | Attacker    | 1850   | 1801 ± 82    | 70    |
-| Desmond         | Strong club players | Turtle      | 1850   | 1868 ± 76    | 83    |
-| Auntie Siew     | Strong club players | Trader      | 1850   | 1831 ± 93    | 58    |
-| Theo            | Strong club players | Trickster   | 1850   | 1878 ± 82    | 75    |
+| Uncle Heng      | Casual              | Trader      | 1400   | 1398 ± 76    | 22    |
+| Dex             | Improving           | Attacker    | 1500   | 1557 ± 79    | 80    |
+| Penny           | Improving           | Trader      | 1500   | 1518 ± 82    | 39    |
+| Mortimer        | Improving           | Turtle      | 1550   | 1520 ± 88    | 37    |
+| Juno            | Improving           | Trickster   | 1600   | 1633 ± 80    | 82    |
+| Saffron         | Club players        | All-rounder | 1700   | 1715 ± 53    | 102   |
+| Raja            | Club players        | Attacker    | 1700   | 1696 ± 61    | 130   |
+| Greta           | Club players        | Turtle      | 1750   | 1722 ± 61    | 69    |
+| Otto            | Club players        | Trader      | 1750   | 1786 ± 67    | 52    |
+| Fig             | Club players        | Trickster   | 1750   | 1800 ± 67    | 114   |
+| Farah           | Strong club players | Attacker    | 1850   | 1805 ± 75    | 85    |
+| Desmond         | Strong club players | Turtle      | 1850   | 1869 ± 76    | 83    |
+| Auntie Siew     | Strong club players | Trader      | 1850   | 1841 ± 89    | 63    |
+| Theo            | Strong club players | Trickster   | 1850   | 1879 ± 82    | 75    |
 | Nix             | Experts             | Trickster   | 1950   | 1955 ± 77    | 89    |
 | Nadia           | Experts             | Attacker    | 2000   | 2113 ± 59    | 158   |
 | Viktor          | Experts             | Trader      | 2000   | 2009 ± 69    | 51    |
 | Ingrid          | Experts             | Turtle      | 2000   | 2092 ± 54    | 126   |
-| Marcus          | Nearly masters      | Attacker    | 2200   | 2246 ± 46    | 236   |
+| Marcus          | Nearly masters      | Attacker    | 2200   | 2247 ± 46    | 236   |
 | Rosa            | Nearly masters      | Turtle      | 2200   | 2262 ± 56    | 154   |
 | Idris           | Nearly masters      | Trader      | 2200   | 2222 ± 64    | 118   |
 | Bea             | Nearly masters      | Trickster   | 2200   | 2253 ± 71    | 101   |
