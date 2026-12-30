@@ -2425,6 +2425,11 @@ dialog:has(.bots) {
     font-size: 0.75rem;
     margin-top: 2px;
   }
+  /* Saving mistakes comes before the chart, or browser bars push it out of sight. */
+  .review .review-heading,
+  .review .save-puzzles {
+    order: -1;
+  }
   .review .save-puzzles {
     grid-template-columns: 1fr auto;
     gap: 6px;
@@ -2867,6 +2872,7 @@ tr.none {
   .styler .stage {
     position: sticky;
     top: 28px;
+    align-self: start;
   }
   .styler .side {
     max-width: 560px;

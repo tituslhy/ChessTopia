@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { newRating, type Rating } from "./rating";
 import { dayKey, poolFor, POOL_NAMES, POOLS, type Pool, type TimeControl } from "./time";
-import { DEFAULT_STYLE, type Style, type Mode } from "./themes";
+import { DEFAULT_STYLE, roomFor, type Style, type Mode } from "./themes";
 import type { Score } from "./uci";
 
 export type RatingKey = Pool | "chess960" | "puzzle";
@@ -120,8 +120,8 @@ export interface State {
   };
   style: Style;
   settings: Settings;
-  /** Set once a save has been shown the Violet look. After that the room is the player's choice. */
-  look: 2;
+  /** Set once a save has started matching its board. After that the room is the player's choice. */
+  look: 3;
 }
 
 const KEY = "chesstopia.v1";
@@ -205,7 +205,7 @@ export function initialState(start = 1000, rd = 350): State {
       dailyGoal: 10,
       mode: "dark",
     },
-    look: 2,
+    look: 3,
   };
 }
 
@@ -233,6 +233,14 @@ function withRange(raw: Partial<State>, key: RatingKey, entry: RatingEntry): Rat
 const oldMode = (raw: Partial<State>): Mode =>
   ["daylight", "garden"].includes(raw.style?.room ?? "") ? "light" : "dark";
 
+/** Saves from before sites matched their board start matching, unless a room was picked since. */
+function styleOf(raw: Partial<State>, base: Style): Style {
+  const style = { ...base, ...raw.style };
+  const look = raw.look as number | undefined;
+  const picked = look === 3 || (look === 2 && style.room !== "violet");
+  return picked ? style : { ...style, room: roomFor(style.board) };
+}
+
 /** Fill in anything an older or partial save is missing, and refuse things that aren't saves. */
 export function readSave(text: string | null): State | null {
   if (!text) return null;
@@ -253,8 +261,8 @@ export function readSave(text: string | null): State | null {
       ratings,
       puzzles: { ...base.puzzles, ...raw.puzzles },
       settings: { ...base.settings, mode: oldMode(raw), ...raw.settings },
-      style: { ...base.style, ...raw.style, ...(raw.look ? {} : { room: base.style.room }) },
-      look: 2,
+      style: styleOf(raw, base.style),
+      look: 3,
       lastSetup: { ...setup, assists: assists(setup.assists) },
       live: raw.live ? { ...raw.live, assists: assists(raw.live.assists) } : null,
     };

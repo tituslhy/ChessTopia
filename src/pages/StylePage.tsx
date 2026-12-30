@@ -9,10 +9,12 @@ import {
   FINISHES,
   PIECE_SETS,
   PRESETS,
+  roomFor,
   roomTheme,
   ROOMS,
   shuffleStyle,
   useScheme,
+  withBoard,
   type Mode,
   type Style,
 } from "../lib/themes";
@@ -38,8 +40,14 @@ export function StylePage() {
   const scheme = useScheme(settings.mode);
   const set = (patch: Partial<Style>) =>
     setState((s) => ({ ...s, style: { ...s.style, ...patch } }));
+  const matching = style.match !== false;
+  // Violet and the colours that match Amethyst are the same, so compare what's on screen.
+  const accent = (s: Style) => roomTheme(s.room).dark["--accent"];
   const same = (a: Style, b: Style) =>
-    a.board === b.board && a.pieces === b.pieces && a.finish === b.finish && a.room === b.room;
+    a.board === b.board &&
+    a.pieces === b.pieces &&
+    a.finish === b.finish &&
+    accent(a) === accent(b);
   const option = (
     id: string,
     name: string,
@@ -71,7 +79,13 @@ export function StylePage() {
             { id: "auto", name: "Same as my device" },
           ]}
         />
-        <button className="primary" onClick={() => set(shuffleStyle())}>
+        <button
+          className="primary"
+          onClick={() => {
+            const next = shuffleStyle();
+            set(matching ? withBoard(next, next.board) : next);
+          }}
+        >
           <Icon name="dice" /> Shuffle everything
         </button>
         <h2>Ready-made</h2>
@@ -81,13 +95,19 @@ export function StylePage() {
           )}
         </div>
         <h2>Board</h2>
+        <Toggle
+          label="Match my board"
+          hint="Pick a board and the site's colours follow. Ready-made looks keep their own."
+          on={matching}
+          onChange={(match) => set({ match, room: match ? roomFor(style.board) : style.room })}
+        />
         <div className="swatches">
           {BOARDS.map((b) =>
             option(
               b.id,
               b.name,
               style.board === b.id,
-              { board: b.id },
+              withBoard(style, b.id),
               <span
                 className="mini"
                 style={boardStyle({ board: b.id })}
@@ -120,14 +140,15 @@ export function StylePage() {
             ),
           )}
         </div>
-        <h2>Room</h2>
+        <h2>Site colour</h2>
+        <p className="fine">Prefer your own mix? Picking one here turns matching off.</p>
         <div className="swatches">
           {ROOMS.map((r) =>
             option(
               r.id,
               r.name,
               style.room === r.id,
-              { room: r.id },
+              { room: r.id, match: false },
               <span className="roomlet" style={roomTheme(r.id)[scheme] as React.CSSProperties}>
                 <i />
                 <b />

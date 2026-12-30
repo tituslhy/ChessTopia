@@ -40,7 +40,16 @@ import {
   type LiveGame,
   type RatingKey,
 } from "../src/lib/store";
-import { BOARDS, FINISHES, PIECE_SETS, PRESETS, ROOMS } from "../src/lib/themes";
+import {
+  BOARD_ROOMS,
+  BOARDS,
+  FINISHES,
+  PIECE_SETS,
+  PRESETS,
+  ROOMS,
+  roomTheme,
+  withBoard,
+} from "../src/lib/themes";
 import { botThinkMs, clockText, lowMs, poolFor, tcLabel } from "../src/lib/time";
 import { parseInfo, toCp, winChance, type EngineLine } from "../src/lib/uci";
 
@@ -534,16 +543,52 @@ describe("starting ratings over", () => {
 });
 
 describe("light and dark", () => {
-  it("shows an old save the Violet room once, and keeps its board and pieces", () => {
+  it("matches an old save to its board once, and keeps its board and pieces", () => {
     const { look: _, ...old } = initialState();
     old.style = { board: "walnut", pieces: "neon", finish: "volt", room: "study" };
     const seen = readSave(JSON.stringify(old))!;
-    expect(seen.style).toEqual({ ...old.style, room: "violet" });
+    expect(seen.style).toEqual({ ...old.style, room: "board:walnut" });
     const back = { ...seen, style: { ...seen.style, room: "study" } };
     expect(readSave(JSON.stringify(back))!.style.room).toBe("study");
   });
+  it("keeps a room picked by hand when matching arrives", () => {
+    const roomOf = (room: string) => {
+      const s = JSON.parse(JSON.stringify(initialState()));
+      Object.assign(s, { look: 2, style: { ...s.style, board: "harbour", room } });
+      return readSave(JSON.stringify(s))!.style.room;
+    };
+    expect(roomOf("ember")).toBe("ember");
+    expect(roomOf("violet")).toBe("board:harbour");
+  });
+  it("colours the site after the board, until a room is picked by hand", () => {
+    const start = initialState().style;
+    expect(withBoard(start, "tournament").room).toBe("board:tournament");
+    expect(withBoard({ ...start, room: "ember", match: false }, "tournament").room).toBe("ember");
+    for (const b of BOARDS) expect(roomTheme(`board:${b.id}`).id).toBe(`board:${b.id}`);
+  });
+  it("keeps text readable beside every board, in light and dark", () => {
+    const light = (hex: string) => {
+      const [r, g, b] = [1, 3, 5].map((i) => {
+        const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const contrast = (a: string, b: string) => {
+      const [hi, lo] = [light(a), light(b)].sort((x, y) => y - x);
+      return (hi + 0.05) / (lo + 0.05);
+    };
+    for (const room of BOARD_ROOMS)
+      for (const vars of [room.dark, room.light]) {
+        const check = (text: string, on: string) =>
+          expect(contrast(vars[text], vars[on]), `${room.id} ${text} ${on}`).toBeGreaterThan(4.5);
+        for (const on of ["--bg", "--wash", "--surface", "--raised"])
+          for (const text of ["--ink", "--soft", "--accent", "--good", "--bad"]) check(text, on);
+        check("--on-accent", "--accent");
+      }
+  });
   it("has every colour of every room in both", () => {
-    for (const room of ROOMS)
+    for (const room of [...ROOMS, ...BOARD_ROOMS])
       for (const vars of [room.dark, room.light]) {
         expect(Object.keys(vars)).toHaveLength(11);
         for (const c of Object.values(vars)) expect(c).toMatch(/^#[0-9a-f]{6}([0-9a-f]{2})?$/);

@@ -6,7 +6,10 @@ export interface Style {
   board: string;
   pieces: PieceSet;
   finish: string;
+  /** A room's id, or "board:" and a board's id for the colours that go with it. */
   room: string;
+  /** Picking a board also colours the site to go with it. On unless it's false. */
+  match?: boolean;
 }
 
 export interface BoardTheme {
@@ -19,6 +22,8 @@ export interface BoardTheme {
   texture: Texture;
   /** Tint for the last move and the selected square. */
   glow: string;
+  /** The site's main colour beside this board: on dark, then on light. */
+  accent: [string, string];
 }
 
 export const BOARDS: BoardTheme[] = [
@@ -30,6 +35,7 @@ export const BOARDS: BoardTheme[] = [
     frame: "#4b2a17",
     texture: "wood",
     glow: "#ffd34d",
+    accent: ["#e8b06a", "#854c1e"],
   },
   {
     id: "tournament",
@@ -39,6 +45,7 @@ export const BOARDS: BoardTheme[] = [
     frame: "#3e5a2c",
     texture: "none",
     glow: "#f8ec5a",
+    accent: ["#a5cf7d", "#42652a"],
   },
   {
     id: "marble",
@@ -48,6 +55,7 @@ export const BOARDS: BoardTheme[] = [
     frame: "#3d464b",
     texture: "marble",
     glow: "#7fd0ff",
+    accent: ["#a9c3cf", "#425d6b"],
   },
   {
     id: "harbour",
@@ -57,6 +65,7 @@ export const BOARDS: BoardTheme[] = [
     frame: "#2b4a60",
     texture: "none",
     glow: "#ffe27a",
+    accent: ["#86c0e6", "#27608a"],
   },
   {
     id: "midnight",
@@ -66,6 +75,7 @@ export const BOARDS: BoardTheme[] = [
     frame: "#1a1e38",
     texture: "none",
     glow: "#8ef0ff",
+    accent: ["#a3b0f5", "#434f9e"],
   },
   {
     id: "blossom",
@@ -75,6 +85,7 @@ export const BOARDS: BoardTheme[] = [
     frame: "#a85671",
     texture: "none",
     glow: "#fff07a",
+    accent: ["#f79bb6", "#a53759"],
   },
   {
     id: "sorbet",
@@ -84,6 +95,7 @@ export const BOARDS: BoardTheme[] = [
     frame: "#c2573a",
     texture: "none",
     glow: "#7be0c8",
+    accent: ["#ffa17d", "#a63f1d"],
   },
   {
     id: "newsprint",
@@ -93,6 +105,7 @@ export const BOARDS: BoardTheme[] = [
     frame: "#2a2723",
     texture: "hatch",
     glow: "#ff8f6b",
+    accent: ["#e3d9bd", "#5a523d"],
   },
   {
     id: "linen",
@@ -102,6 +115,7 @@ export const BOARDS: BoardTheme[] = [
     frame: "#645839",
     texture: "weave",
     glow: "#8fd6a0",
+    accent: ["#d6c08a", "#68572a"],
   },
   {
     id: "terminal",
@@ -111,6 +125,7 @@ export const BOARDS: BoardTheme[] = [
     frame: "#04100b",
     texture: "scan",
     glow: "#50ff9f",
+    accent: ["#5fe8a0", "#17653d"],
   },
   {
     id: "amethyst",
@@ -120,6 +135,7 @@ export const BOARDS: BoardTheme[] = [
     frame: "#4a3370",
     texture: "none",
     glow: "#ffe066",
+    accent: ["#b59aff", "#603caf"],
   },
   {
     id: "rosewood",
@@ -129,6 +145,7 @@ export const BOARDS: BoardTheme[] = [
     frame: "#38110f",
     texture: "wood",
     glow: "#ffcf5c",
+    accent: ["#e9a66b", "#8a3a26"],
   },
 ];
 
@@ -271,6 +288,38 @@ export const ROOMS: Room[] = [
   ),
 ];
 
+const mix = (a: string, b: string, share: number) =>
+  "#" +
+  [1, 3, 5]
+    .map((i) => {
+      const [x, y] = [a, b].map((c) => parseInt(c.slice(i, i + 2), 16));
+      return Math.round(x + (y - x) * share)
+        .toString(16)
+        .padStart(2, "0");
+    })
+    .join("");
+
+/* Calm greys with a hint of the board in them, so the board stays the brightest thing around. */
+const GREYS = {
+  dark: "#121317 #121317 #1d1e23 #282a30 #383a42 #f5f5f7 #b1b2ba",
+  light: "#eeeef0 #f6f6f7 #fdfdfd #f1f1f3 #d6d6da #1f1f25 #55555e",
+};
+const matched = ({ id, name, dark, accent: [onDark, onLight] }: BoardTheme): Room => {
+  const greys = (scheme: Scheme) =>
+    GREYS[scheme].split(" ").map((c) => mix(c, dark, scheme === "dark" ? 0.05 : 0.07));
+  return room(
+    `board:${id}`,
+    name,
+    [...greys("dark"), onDark, mix(onDark, "#000000", 0.86), "#81dcad", "#ff999d"].join(" "),
+    [...greys("light"), onLight, "#ffffff", "#196342", "#a72c43"].join(" "),
+  );
+};
+/** The site's colours for each board. Violet was drawn around Amethyst, so those two share. */
+export const BOARD_ROOMS: Room[] = BOARDS.map((b) =>
+  b.id === "amethyst" ? { ...ROOMS[0], id: "board:amethyst" } : matched(b),
+);
+export const roomFor = (board: string) => `board:${board}`;
+
 /** Ready-made combinations. Everything in them can still be swapped separately. */
 export const PRESETS: { name: string; style: Style }[] = [
   {
@@ -313,11 +362,18 @@ export const PRESETS: { name: string; style: Style }[] = [
 
 export const DEFAULT_STYLE: Style = PRESETS[0].style;
 
+/** The style after picking a board, with the site following along if it should. */
+export const withBoard = (style: Style, board: string): Style => ({
+  ...style,
+  board,
+  room: style.match === false ? style.room : roomFor(board),
+});
+
 const find = <T extends { id: string }>(list: T[], id: string) =>
   list.find((x) => x.id === id) ?? list[0];
 export const boardTheme = (id: string) => find(BOARDS, id);
 export const finishTheme = (id: string) => find(FINISHES, id);
-export const roomTheme = (id: string) => find(ROOMS, id);
+export const roomTheme = (id: string) => find([...ROOMS, ...BOARD_ROOMS], id);
 
 export const PIECE_SETS: { id: PieceSet; name: string }[] = [
   { id: "staunton", name: "Turned wood" },
