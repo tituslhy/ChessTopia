@@ -194,43 +194,49 @@ function bauhaus(type: PieceType, tone: Tone, dark: boolean): ReactNode {
     p: (
       <>
         <path d="M11.500 38a11 11 0 0 1 22 0z" {...shade} />
-        <circle cx="22.500" cy="20.200" r="7" {...fill} />
+        <circle cx="22.500" cy="19.600" r="7" {...fill} />
       </>
     ),
     r: (
       <>
-        <path d="M10.500 11h6v4h3.500v-4h5v4h3.500v-4h6v11.500h-24z" {...fill} />
-        <path d="M13.500 22.500h18V38h-18z" {...shade} />
-        <path d="M19 38v-5.500a3.500 3.500 0 0 1 7 0V38z" fill={ink} />
+        <path d="M10.500 9.500h6v4h3.500v-4h5v4h3.500v-4h6v11.700h-24z" {...fill} />
+        <path d="M13.500 21.200h18V38h-18z" {...shade} />
+        <path d="M19 38v-6.300a3.500 3.500 0 0 1 7 0V38z" fill={ink} />
       </>
     ),
     n: (
       <>
-        <path d="M33.500 10v28h-22z" {...shade} />
-        <path d="M33.500 10a22 22 0 0 0-23 16h12.500l10.500-6z" {...fill} />
-        <circle cx="24" cy="17.700" r="1.900" fill={ink} />
+        <path d="M33 8.500V38H12z" {...shade} />
+        <path d="M33 8.500a21.500 21.500 0 0 0-22 16.800h12L33 19z" {...fill} />
+        <circle cx="23.800" cy="16.600" r="1.900" fill={ink} />
       </>
     ),
     b: (
       <>
         <path d="M12.500 38a10 10 0 0 1 20 0z" {...shade} />
-        <path d="M22.500 9c10 7.500 10 15.500 0 23-10-7.500-10-15.500 0-23z" {...fill} />
-        <path d="M26 15.500l-6.500 8.500" stroke={ink} strokeWidth="2.400" strokeLinecap="round" />
+        <path
+          d="M22.500 7.500c9.800 8 9.800 16.200 0 24.200-9.800-8-9.800-16.200 0-24.200z"
+          {...fill}
+        />
+        <path d="M26 14.200l-6.500 8.800" stroke={ink} strokeWidth="2.400" strokeLinecap="round" />
       </>
     ),
     q: (
       <>
-        <path d="M8.500 14l7.500 8 6.500-12 6.500 12 7.500-8-4 15h-20z" {...fill} />
-        <path d="M12.500 29h20v9h-20z" {...shade} />
-        <circle cx="22.500" cy="33.500" r="2.600" fill={ink} />
+        <path
+          d="M8.500 12.700l7.500 8.500 6.500-12.500 6.500 12.500 7.500-8.500-4 15.800h-20z"
+          {...fill}
+        />
+        <path d="M12.500 28.500h20V38h-20z" {...shade} />
+        <circle cx="22.500" cy="33.200" r="2.600" fill={ink} />
       </>
     ),
     k: (
       <>
-        <path d="M20 8h5v4h4.500v4.500H25v4h-5v-4h-4.500V12H20z" {...fill} />
-        <path d="M10.500 20.500h24L31 29H14z" {...fill} />
-        <path d="M12.500 29h20v9h-20z" {...shade} />
-        <path d="M17 33.500h11" stroke={ink} strokeWidth="2.400" strokeLinecap="round" />
+        <path d="M20 6.500h5v4.200h4.500v4.800H25v4.300h-5v-4.300h-4.500v-4.800H20z" {...fill} />
+        <path d="M10.500 19.800h24L31 28.700H14z" {...fill} />
+        <path d="M12.500 28.700h20V38h-20z" {...shade} />
+        <path d="M17 33.300h11" stroke={ink} strokeWidth="2.400" strokeLinecap="round" />
       </>
     ),
   };
@@ -244,12 +250,12 @@ const PIXELS: Record<PieceType, string[]> = {
     "",
     "",
     "",
-    "",
     "....##......",
     "...####.....",
     "...###o.....",
     "....#o......",
     "...###o.....",
+    "....#o......",
     "..#####o....",
     "..####oo....",
   ],
@@ -257,10 +263,10 @@ const PIXELS: Record<PieceType, string[]> = {
     "",
     "",
     "",
-    "",
     ".##.##.#o...",
     ".##.##.#o...",
     ".######oo...",
+    "..#####o....",
     "..#####o....",
     "..#####o....",
     "..#####o....",
@@ -311,11 +317,11 @@ const PIXELS: Record<PieceType, string[]> = {
   ],
   k: [
     "",
-    "",
     "....##......",
     "..######....",
     "....##......",
     ".##.##.#o...",
+    "#########o..",
     "#########o..",
     ".#######o...",
     "..#####o....",
