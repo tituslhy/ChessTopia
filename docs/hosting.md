@@ -7,7 +7,7 @@
 
 ## Steps
 
-Only the branch `chesstopia-merged` has the login. `main` doesn't have to change, but it must never be the one that goes online, and importing the repository on Vercel's "New Project" page publishes `main` straight away. So start with an empty project, and connect GitHub last.
+The site is built from `main`. Importing the repository on Vercel's "New Project" page publishes it straight away, before there's a password or a store. So start with an empty project, connect GitHub last, and let the next merge into `main` be the first deployment.
 
 1. Create an empty project, which publishes nothing: `vercel project add chesstopia`.
 2. In its settings:
@@ -17,9 +17,8 @@ Only the branch `chesstopia-merged` has the login. `main` doesn't have to change
 3. Storage: create a **private** Blob store and connect it to the project. Without one, the app works but doesn't sync.
 4. Firewall: add a rate limit for the path `/login`, 10 requests per minute per IP. The app slows down guessing too, but each server copy counts for itself.
 5. Go online:
-   - Settings, Git: connect the repository.
-   - Settings, Environments, Production, Branch Tracking: change `main` to `chesstopia-merged`. Do this **before** anything is pushed.
-   - Push `chesstopia-merged` to GitHub. That's the first deployment, and every later push to it updates the app.
+   - Settings, Git: connect the repository. Leave `main` as the production branch. Connecting publishes nothing by itself.
+   - Merge into `main`. That's the first deployment, and every later merge updates the app. If `main` was already merged before you connected, start the first one yourself: Deployments, Create Deployment, `main`.
    - In a private window, check that `/`, `/sw.js` and `/api/sync` give nothing away. Under Deployments there should be only this one.
 6. In the app you've been using: Style, Save a backup, and keep that file. Online: sign in and, on the first page, choose "Start fresh at 1500 with only its mistake puzzles" and pick the file. Or choose "restore everything" to carry on with the old games and ratings. Other devices only need to sign in.
 7. Play one more game and check that it shows up on the second device. The first save only creates the file. The second one tests that it can be updated.
