@@ -513,6 +513,12 @@ function pocket(type: PieceType, tone: Tone, dark: boolean): ReactNode {
   );
 }
 
+/* Carved 3D: modelled and photographed in Blender by scripts/render-pieces.py. The picture is
+ * a fifth wider than the square, to leave room for the shadow. A saved copy is never fetched
+ * again, so new pictures need a new folder number. */
+export const carvedFile = (type: PieceType, color: "w" | "b", finish: string) =>
+  `/pieces/carved-1/${finish}/${color}${type}.webp`;
+
 export function draw(
   set: PieceSet,
   type: PieceType,
@@ -549,7 +555,11 @@ export const Piece = memo(function Piece({
       aria-hidden="true"
       style={set === "neon" ? { filter: `drop-shadow(0 0 3px ${tone.body})` } : undefined}
     >
-      {draw(set, type, tone, color === "b", `lathe-${f.id}-${color}`)}
+      {set === "carved" ? (
+        <image href={carvedFile(type, color, f.id)} x="-4.5" y="-4.5" width="54" height="54" />
+      ) : (
+        draw(set, type, tone, color === "b", `lathe-${f.id}-${color}`)
+      )}
     </svg>
   );
 });
