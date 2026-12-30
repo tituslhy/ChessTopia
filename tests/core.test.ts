@@ -16,7 +16,7 @@ import {
 } from "../src/lib/bots";
 import { chances, MOVE_SLOTS, recentFens, slotOf, tokensOf } from "../src/lib/maia";
 import { loadMaia } from "../scripts/maia-node";
-import { lineFor, momentOf, VOICES, type Moment } from "../src/lib/banter";
+import { lineFor, momentOf, SWEARERS, VOICES, type Moment } from "../src/lib/banter";
 import {
   answerTo,
   features,
@@ -623,14 +623,22 @@ describe("banter", () => {
         if (b.level || m !== "offers")
           expect(lineFor(b, m, new Set()), `${b.id} ${m}`).toBeTruthy();
   });
-  it("keeps swearing rare", () => {
-    const rude = /fuck|shit|bitch|bastard|damn|bugger|bloody|\bhell\b|piss|\bass\b|asshole/i;
+  it("leaves the swearing to the few it suits, and mostly clean even then", () => {
+    const rude =
+      /fuck|shit|bitch|bastard|damn|bugger|bollocks|bloody|\bsod\b|\bhell\b|piss|\bass\b|asshole/i;
     for (const [id, voice] of Object.entries(VOICES)) {
+      const all = Object.values(voice).flat();
       const hits = Object.entries(voice).flatMap(([moment, lines]) =>
         lines.filter((l) => rude.test(l)).map(() => moment),
       );
+      expect(hits, id).not.toContain("hello");
+      if (SWEARERS.includes(id)) {
+        expect(hits.length, id).toBeGreaterThan(2);
+        expect(hits.length / all.length, id).toBeLessThan(0.3);
+        continue;
+      }
       expect(hits.length, id).toBeLessThanOrEqual(1);
-      for (const often of ["hello", "takes", "loses", "checks", "checked"])
+      for (const often of ["takes", "loses", "checks", "checked"])
         expect(hits, id).not.toContain(often);
     }
   });
