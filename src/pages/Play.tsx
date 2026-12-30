@@ -96,6 +96,7 @@ function BotPicker({
   pick: (id: string) => void;
 }) {
   const [filter, setFilter] = useState<Filter>("all");
+  const list = useRef<HTMLDivElement>(null);
   const tiers = (Object.keys(TIERS) as Tier[])
     .map((tier) => ({
       tier,
@@ -109,7 +110,10 @@ function BotPicker({
       <Chips<Filter>
         label="Playing style"
         value={filter}
-        onChange={setFilter}
+        onChange={(id) => {
+          setFilter(id);
+          list.current?.scrollTo(0, 0);
+        }}
         options={[
           { id: "all", name: "Everyone" },
           ...(Object.keys(TEMPERAMENTS) as Temperament[]).map((id) => ({
@@ -118,54 +122,61 @@ function BotPicker({
           })),
         ]}
       />
-      <div className="bots" role="group" aria-label="Opponents">
-        {tiers.map(({ tier, bots }) => (
-          <div key={tier} className="tier" role="group" aria-labelledby={`tier-${tier}`}>
-            <h2 id={`tier-${tier}`}>{TIERS[tier]}</h2>
+      <div className="bot-scroll" ref={list}>
+        <div className="bots" role="group" aria-label="Opponents">
+          {tiers.map(({ tier, bots }) => (
+            <div key={tier} className="tier" role="group" aria-labelledby={`tier-${tier}`}>
+              <h2 id={`tier-${tier}`}>{TIERS[tier]}</h2>
+              <div>
+                {bots.map((b) => (
+                  <button
+                    key={b.id}
+                    className="bot"
+                    aria-pressed={b.id === bot.id}
+                    onClick={() => pick(b.id)}
+                  >
+                    {b.id === bot.id && (
+                      <i className="chosen-mark">
+                        <Icon name="check" />
+                      </i>
+                    )}
+                    <BotFace bot={b} size={90} />
+                    <strong>{b.name}</strong>
+                    <span>
+                      {b.rating} <small>{TEMPERAMENTS[b.temperament].label}</small>
+                      {b === nearest && <em>Your level</em>}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+        <p className="plan">
+          <strong>
+            {bot.name} · {mood.label}.
+          </strong>{" "}
+          {bot.style}. {mood.practise}.
+        </p>
+        {peers.length > 1 && (
+          <div className="peers" role="group" aria-label="Same strength, different style">
+            <span>Same strength, different style</span>
             <div>
-              {bots.map((b) => (
+              {peers.map((b) => (
                 <button
                   key={b.id}
-                  className="bot"
                   aria-pressed={b.id === bot.id}
+                  aria-label={`${b.name}, ${TEMPERAMENTS[b.temperament].label}`}
                   onClick={() => pick(b.id)}
                 >
-                  <BotFace bot={b} size={68} />
-                  <strong>{b.name}</strong>
-                  <span>
-                    {b.rating} <small>{TEMPERAMENTS[b.temperament].label}</small>
-                    {b === nearest && <em>Your level</em>}
-                  </span>
+                  <BotFace bot={b} size={44} />
+                  {TEMPERAMENTS[b.temperament].label}
                 </button>
               ))}
             </div>
           </div>
-        ))}
+        )}
       </div>
-      <p className="plan">
-        <strong>
-          {bot.name} · {mood.label}.
-        </strong>{" "}
-        {bot.style}. {mood.practise}.
-      </p>
-      {peers.length > 1 && (
-        <div className="peers" role="group" aria-label="Same strength, different style">
-          <span>Same strength, different style</span>
-          <div>
-            {peers.map((b) => (
-              <button
-                key={b.id}
-                aria-pressed={b.id === bot.id}
-                aria-label={`${b.name}, ${TEMPERAMENTS[b.temperament].label}`}
-                onClick={() => pick(b.id)}
-              >
-                <BotFace bot={b} size={44} />
-                {TEMPERAMENTS[b.temperament].label}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
     </Dialog>
   );
 }

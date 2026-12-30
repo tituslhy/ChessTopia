@@ -4,6 +4,7 @@ import {
   Bot,
   ChartNoAxesColumnIncreasing,
   ChartNoAxesCombined,
+  Check,
   ChevronDown,
   ChevronFirst,
   ChevronLast,
@@ -31,6 +32,7 @@ import {
 } from "lucide-react";
 
 const icons = {
+  check: Check,
   bot: Bot,
   timer: Timer,
   user: CircleUserRound,

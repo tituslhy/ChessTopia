@@ -884,6 +884,10 @@ progress::-moz-progress-bar {
 }
 
 /* ── Today ──────────────────────────────────────────── */
+.lead h1,
+.styler h1 {
+  letter-spacing: -0.035em;
+}
 .lead p {
   color: var(--soft);
 }
@@ -1232,10 +1236,98 @@ main:has(.match) {
   font-variant-numeric: tabular-nums;
 }
 dialog:has(.bots) {
-  width: min(560px, 94vw);
+  width: min(680px, 96vw);
 }
 .dialog-content:has(.bots) {
+  max-height: calc(90svh - 2px);
   grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: 14px;
+  padding: clamp(12px, 3vw, 24px);
+}
+.bot-scroll {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 6px;
+  margin: -6px;
+  display: grid;
+  gap: 18px;
+  scroll-padding: 6px;
+}
+.dialog-content:has(.bots) .chip {
+  text-align: center;
+}
+.bots .tier h2 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--ink);
+}
+.tier h2::after {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: var(--line);
+}
+.bot {
+  position: relative;
+  min-width: 0;
+}
+.bot .bot-face {
+  width: min(90px, 90%);
+  height: auto;
+  margin-bottom: 4px;
+}
+.chosen-mark {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 23px;
+  height: 23px;
+  color: var(--on-accent);
+  background: var(--accent);
+  border-radius: 50%;
+  font-size: 0.75rem;
+}
+.bot[aria-pressed="true"] {
+  background: var(--tint);
+}
+.bot em {
+  margin-top: 4px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--tint);
+  font-weight: 650;
+}
+@media (min-width: 600px) {
+  .tier > div:has(> :nth-child(4)) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .dialog-content:has(.bots) .chip {
+    flex: 1;
+    padding-inline: 6px;
+    font-size: 0.9rem;
+  }
+}
+@media (width < 600px) {
+  .dialog-content:has(.bots) .chips {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+  }
+  .dialog-content:has(.bots) .chip {
+    padding: 4px;
+    font-size: 0.825rem;
+  }
+  .tier > div:has(> :nth-child(4):last-child) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .bot strong {
+    overflow-wrap: anywhere;
+  }
 }
 .bots,
 .tier,
@@ -1245,7 +1337,6 @@ dialog:has(.bots) {
 }
 .tier h2 {
   font: 650 1rem var(--body);
-  color: var(--soft);
 }
 .tier > div {
   display: grid;
@@ -1331,11 +1422,6 @@ dialog:has(.bots) {
   overflow: hidden;
   background: #23262d;
 }
-.board-row {
-  display: grid;
-  gap: 8px;
-  min-width: 0;
-}
 .evalbar i {
   position: absolute;
   inset: 0;
@@ -1398,7 +1484,7 @@ dialog:has(.bots) {
 }
 @media (width < 760px) {
   .moves button,
-  .overview td button,
+  .review .overview td button,
   .empty a {
     min-width: 44px;
     min-height: 44px;
@@ -1406,9 +1492,6 @@ dialog:has(.bots) {
   .empty a {
     display: inline-flex;
     align-items: center;
-  }
-  .tabs .chip {
-    padding-inline: 10px;
   }
 }
 .moves .grade-icon {
@@ -1436,11 +1519,6 @@ dialog:has(.bots) {
   padding-bottom: 8px;
   vertical-align: bottom;
   font-size: 0.925rem;
-}
-.overview thead .face,
-.overview thead svg {
-  display: block;
-  margin: 0 auto 4px;
 }
 .overview td button {
   min-width: 44px;
@@ -1944,8 +2022,191 @@ dialog:has(.bots) {
   }
 }
 /* ── Puzzles ────────────────────────────────────────── */
+.mode-page {
+  display: grid;
+  gap: 24px;
+  max-width: 1080px;
+  margin: auto;
+}
+.mode-page .tabs {
+  width: min(100%, 620px);
+  justify-self: center;
+}
 .tabs {
-  margin-bottom: 12px;
+  min-width: 0;
+}
+.tabs .chips {
+  gap: clamp(3px, 1vw, 8px);
+  overflow: visible;
+  padding: 0;
+  margin: 0;
+}
+.tabs .chip {
+  text-align: center;
+  flex: 1 0 auto;
+  padding-inline: clamp(5px, 1vw, 14px);
+  font-size: clamp(0.825rem, 1.25vw, 1rem);
+}
+.puzzle-match .tabs {
+  height: 44px;
+}
+.turn,
+.review-title {
+  font-weight: 650;
+  font-size: 1.1rem;
+}
+.turn small,
+.review-title small {
+  margin-left: auto;
+  font-weight: 500;
+}
+.turn i {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1px solid var(--soft);
+}
+.puzzle-match .skeleton {
+  background: var(--surface);
+}
+.match .training {
+  gap: clamp(18px, 3vh, 32px);
+}
+.training-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: 700 1.35rem var(--display);
+  letter-spacing: -0.025em;
+}
+.training-title .icon,
+.review-title .icon,
+.save-puzzles .icon,
+.progress-page h1 .icon,
+.rush-intro > .icon {
+  color: var(--accent);
+}
+.prompt {
+  background: linear-gradient(115deg, var(--tint), transparent), var(--raised);
+  border-radius: 16px;
+  padding: 20px;
+  min-height: 136px;
+}
+.prompt h1 {
+  font-size: clamp(1.65rem, 2.2vw, 2rem);
+  letter-spacing: -0.035em;
+}
+.prompt p {
+  margin-top: 8px;
+  line-height: 1.35;
+}
+.timing {
+  min-height: 72px;
+}
+.training .pace strong {
+  font-size: 1.65rem;
+}
+.answers,
+.answers .row {
+  display: flex;
+  gap: 8px;
+}
+.answers .row {
+  flex: 1;
+  flex-wrap: nowrap;
+}
+.answers button {
+  flex: 1;
+  min-height: 52px;
+}
+.training .stats {
+  grid-template-columns: 1.25fr 1fr 1fr;
+  margin-top: auto;
+  padding-top: 22px;
+  border-top: 1px solid var(--line);
+}
+.training .toggle {
+  font-size: 0.925rem;
+}
+.training .row .quiet:only-child {
+  color: var(--accent);
+  background: var(--tint);
+}
+.training .row .quiet:only-child:hover {
+  border-color: var(--accent);
+}
+.training .pace {
+  font-size: 0.9rem;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  line-height: 1.25;
+}
+.training .pace i {
+  grid-column: 1/-1;
+}
+
+@media (width < 860px) {
+  .puzzle-match .tabs {
+    height: 40px;
+    display: grid;
+    align-content: center;
+  }
+  .match .training {
+    gap: 10px;
+  }
+  .training-title {
+    display: none;
+  }
+  .prompt {
+    min-height: 80px;
+    padding: 10px 12px;
+  }
+  .prompt h1 {
+    font-size: 1.4rem;
+  }
+  .prompt p {
+    font-size: 0.9rem;
+    margin-top: 3px;
+  }
+  .timing {
+    min-height: 44px;
+  }
+  .training .pace {
+    font-size: 0.8rem;
+    gap: 5px 8px;
+  }
+  .training .pace strong {
+    font-size: 1.18rem;
+  }
+  .answers button {
+    min-height: 46px;
+    padding: 6px;
+  }
+  .training .stats {
+    padding-top: 12px;
+  }
+  .training .stats span:not(.delta) {
+    font-size: 0.8rem;
+  }
+  .training .stats strong {
+    font-size: 1.15rem;
+  }
+}
+@media (width<860px) and (max-height: 800px) {
+  .puzzle-match .tabs {
+    height: 36px;
+    align-content: end;
+  }
+  .match .training {
+    gap: 6px;
+  }
+  .prompt {
+    min-height: 72px;
+    padding: 6px 10px;
+  }
+  .timing {
+    min-height: 36px;
+  }
 }
 .stats {
   display: grid;
@@ -1985,42 +2246,55 @@ dialog:has(.bots) {
 }
 .theme-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
   gap: 8px;
 }
 .theme-grid button {
   display: grid;
-  gap: 2px;
-  padding: 12px 14px;
-  border-radius: 11px;
-  background: var(--surface);
+  grid-template-rows: 1fr auto auto;
+  gap: 9px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--raised);
+}
+.theme-grid strong {
+  line-height: 1.25;
+}
+.theme-grid button:hover,
+.ratings button:hover {
+  border-color: var(--accent);
 }
 .theme-grid span {
-  font-size: 0.875rem;
+  font-size: 0.85rem;
   color: var(--soft);
 }
 .rush-intro {
-  max-width: 560px;
-  margin: 6vh auto 0;
-  padding: 24px;
+  max-width: 520px;
+  justify-items: center;
+  text-align: center;
+  margin: 5vh auto 0;
+  gap: 20px;
 }
-.rush-intro h1 {
-  font-size: 2.3rem;
+.mode-page .rush-intro {
+  padding: clamp(20px, 4vw, 38px);
+}
+.rush-intro > .icon {
+  width: 44px;
+  height: 44px;
 }
 .rush-intro p {
   color: var(--soft);
 }
+.rush-intro .primary {
+  width: 100%;
+}
 .rush {
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
+  justify-content: space-between;
 }
 .rush .score {
-  font-size: 2.6rem;
-  line-height: 1;
-  text-align: center;
-}
-.rush p {
-  grid-column: 1 / -1;
+  font-size: 1.35rem;
+  letter-spacing: -0.02em;
 }
 .strikes {
   display: flex;
@@ -2040,15 +2314,135 @@ dialog:has(.bots) {
 /* ── Review and progress ────────────────────────────── */
 .stepper {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: 1fr 1fr minmax(68px, 1fr) 1fr 1fr;
   gap: 8px;
+  align-items: center;
+  text-align: center;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
 }
 .stepper button {
   display: grid;
   place-items: center;
-  height: 46px;
+  height: 44px;
   border-radius: 11px;
   background: var(--surface);
+}
+.stepper button:enabled:hover,
+.review .moves button:enabled:hover:not([aria-current]) {
+  background: var(--raised);
+}
+.review-heading,
+.accuracy,
+.save-puzzles > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.review-heading h1 {
+  font-size: 1.4rem;
+  letter-spacing: -0.03em;
+}
+.accuracy {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  color: var(--soft);
+  font-size: 0.9rem;
+}
+.accuracy strong {
+  display: block;
+  color: var(--ink);
+  font: 700 1.45rem var(--display);
+}
+.save-puzzles {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: var(--tint);
+}
+.review .chips > button {
+  text-align: center;
+  flex: 1;
+}
+.review .moves {
+  padding: 6px;
+  scroll-padding: 6px;
+}
+.review .moves [aria-current] {
+  background: var(--tint);
+  color: var(--accent);
+}
+.review .note {
+  padding: 14px;
+  border-radius: 12px;
+}
+@media (width<860px) {
+  .review .review-title {
+    visibility: hidden;
+  }
+  .review .position .evalbar {
+    top: -34px;
+    bottom: auto;
+  }
+  .review .stage:has(.evalbar) {
+    padding-bottom: 0;
+  }
+  .review .chip {
+    padding-inline: 5px;
+  }
+  .review .stepper {
+    gap: 5px;
+  }
+  .review .moves {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-height: 200px;
+  }
+  .review .panel {
+    gap: 8px;
+  }
+  .review-heading .bot-face {
+    width: 38px;
+    height: 38px;
+  }
+  .review-heading h1 {
+    font-size: 1.15rem;
+  }
+  .review .accuracy {
+    gap: 4px;
+    font-size: 0.825rem;
+  }
+  .review .accuracy strong {
+    display: inline;
+    font-size: 1.05rem;
+  }
+  .review .evalgraph {
+    --graph-height: 52px;
+  }
+  .review .evalgraph figcaption {
+    font-size: 0.75rem;
+    margin-top: 2px;
+  }
+  .review .save-puzzles {
+    grid-template-columns: 1fr auto;
+    gap: 6px;
+    padding: 7px;
+    font-size: 0.875rem;
+    line-height: 1.25;
+  }
+  .save-puzzles > div {
+    gap: 6px;
+  }
+  .save-puzzles button {
+    min-height: 44px;
+    padding: 4px 10px;
+    font-size: 0.875rem;
+  }
+  .save-puzzles button .icon {
+    display: none;
+  }
 }
 .say {
   display: flex;
@@ -2064,6 +2458,7 @@ dialog:has(.bots) {
   font-variant-numeric: tabular-nums;
 }
 .evalgraph {
+  --graph-height: 76px;
   position: relative;
 }
 .evalgraph i {
@@ -2073,26 +2468,26 @@ dialog:has(.bots) {
   margin: -4.5px;
   border-radius: 50%;
   background: var(--grade);
-  box-shadow: 0 0 0 1.5px #fff;
+  box-shadow: 0 0 0 1.5px var(--surface);
   pointer-events: none;
 }
 .evalgraph svg {
   display: block;
   width: 100%;
-  height: 76px;
+  height: var(--graph-height);
   border-radius: 8px;
-  background: #23262d;
+  background: var(--raised);
   cursor: pointer;
   touch-action: pan-y;
 }
 .evalgraph .fill {
-  fill: #ece9e0;
+  fill: color-mix(in srgb, var(--accent) 40%, var(--surface));
 }
 .evalgraph line {
   vector-effect: non-scaling-stroke;
 }
 .evalgraph .mid {
-  stroke: #8a8f99;
+  stroke: var(--soft);
   stroke-width: 1;
 }
 .evalgraph .now {
@@ -2106,7 +2501,84 @@ dialog:has(.bots) {
 }
 .progress-page {
   display: grid;
-  gap: 14px;
+  gap: 16px;
+  max-width: 1080px;
+  margin: auto;
+}
+.progress-page h1 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.progress-page h1 .icon {
+  height: 1em;
+  width: 1em;
+}
+.progress-page .panel {
+  align-content: start;
+}
+.progress-page .empty {
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+.trend {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+.trend > :not(details, .row) {
+  grid-column: 1/-1;
+}
+.trend summary,
+.restart {
+  min-height: 44px;
+  cursor: pointer;
+  font-size: 0.9rem;
+  color: var(--soft);
+  font-weight: 600;
+}
+.trend summary {
+  padding-block: 11px;
+}
+.trend .row {
+  justify-self: end;
+}
+.restart {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.restart:hover,
+.trend summary:hover {
+  color: var(--accent);
+}
+.trend .stats {
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--raised);
+}
+.trend .empty {
+  padding: 20px;
+  text-align: center;
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+}
+@media (width<720px) {
+  .trend {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .trend .row {
+    justify-self: start;
+  }
+  .trend .stats {
+    padding: 10px;
+  }
+  .trend .stats span:not(.delta) {
+    font-size: 0.8rem;
+  }
+  .trend .stats strong {
+    font-size: 1.2rem;
+  }
 }
 .ratings {
   display: grid;
@@ -2115,17 +2587,24 @@ dialog:has(.bots) {
 }
 .ratings button {
   display: grid;
-  padding: 10px 12px;
-  border-radius: 11px;
+  padding: 12px 8px;
+  gap: 3px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
   background: var(--surface);
   align-content: start;
+  font-size: 0.9rem;
 }
 .ratings button:first-child {
-  grid-column: span 2;
+  grid-column: span 3;
+  grid-template-columns: 1fr auto auto;
+  gap: 12px;
+  align-items: center;
 }
 .ratings button[aria-pressed="true"] {
-  background: var(--raised);
-  box-shadow: 0 0 0 3px var(--accent);
+  background: var(--tint);
+  border-color: var(--accent);
+  color: var(--accent);
 }
 .ratings strong {
   font-size: 1.6rem;
@@ -2205,7 +2684,7 @@ tr.none {
   gap: 10px;
   align-items: center;
   width: 100%;
-  min-height: 42px;
+  min-height: 44px;
 }
 .weak b {
   text-align: right;
@@ -2217,6 +2696,13 @@ tr.none {
   gap: 12px;
   width: 100%;
   padding: 8px 0;
+}
+.games .icon {
+  color: var(--soft);
+}
+.games button:hover strong,
+.weak button:hover span {
+  color: var(--accent);
 }
 .games li + li {
   border-top: 1px solid var(--line);
@@ -2231,7 +2717,7 @@ tr.none {
 
 /* ── Make it yours ──────────────────────────────────── */
 .styler .side {
-  gap: 14px;
+  gap: 16px;
 }
 .styler .side > .primary {
   justify-self: start;
@@ -2333,9 +2819,6 @@ tr.none {
     grid-template-columns: minmax(0, min(62vw, calc(100dvh - var(--bar) - 68px))) minmax(320px, 1fr);
     gap: 28px;
   }
-  .board-row:has(.evalbar) {
-    grid-template-columns: 26px minmax(0, 1fr);
-  }
   .evalbar {
     height: auto;
   }
@@ -2356,18 +2839,6 @@ tr.none {
   .evalbar.flipped:not(.white-up) span {
     inset: auto 0 4px;
   }
-  .split:has(.stepper) {
-    grid-template-columns: minmax(0, min(60vw, calc(100dvh - var(--bar) - 130px))) minmax(
-        320px,
-        1fr
-      );
-  }
-  .tabs + .split {
-    grid-template-columns: minmax(0, min(60vw, calc(100dvh - var(--bar) - 128px))) minmax(
-        320px,
-        1fr
-      );
-  }
   .side {
     max-width: 460px;
   }
@@ -2387,6 +2858,8 @@ tr.none {
   }
   .ratings button:first-child {
     grid-column: auto;
+    grid-template-columns: auto;
+    gap: 3px;
   }
   .columns {
     grid-template-columns: 1fr 1fr;

@@ -130,9 +130,13 @@ function ReviewGame({ game }: { game: GameRecord }) {
       : [];
 
   return (
-    <div className="split">
+    <div className="match review">
       <div className="stage">
-        <div className="board-row">
+        <div className="seat review-title">
+          <Icon name="review" />
+          Game review <small>{game.reason}</small>
+        </div>
+        <div className="position">
           <EvalBar score={note?.score ?? insight?.score} flipped={game.color === "b"} />
           <Board
             fen={fens[ply]}
@@ -144,127 +148,164 @@ function ReviewGame({ game }: { game: GameRecord }) {
           />
         </div>
         <div className="stepper">
-          <button aria-label="Start" onClick={() => visit(0)}>
+          <button aria-label="Start" disabled={ply === 0} onClick={() => visit(0)}>
             <Icon name="first" />
           </button>
-          <button aria-label="Back one move" onClick={() => visit(ply - 1)}>
+          <button aria-label="Back one move" disabled={ply === 0} onClick={() => visit(ply - 1)}>
             <Icon name="back" />
           </button>
-          <button aria-label="Forward one move" onClick={() => visit(ply + 1)}>
+          <span>
+            {ply} / {game.moves.length}
+          </span>
+          <button
+            aria-label="Forward one move"
+            disabled={ply === game.moves.length}
+            onClick={() => visit(ply + 1)}
+          >
             <Icon name="next" />
           </button>
-          <button aria-label="End" onClick={() => visit(game.moves.length)}>
+          <button
+            aria-label="End"
+            disabled={ply === game.moves.length}
+            onClick={() => visit(game.moves.length)}
+          >
             <Icon name="last" />
           </button>
         </div>
       </div>
-      <div className="side">
-        <section className="panel">
-          <h1>
-            {game.result === "win" ? "Win" : game.result === "loss" ? "Loss" : "Draw"} against{" "}
-            {bot.name}
-          </h1>
-          {opening?.name && <p className="fine">{opening.name}</p>}
-          {!notes && !failed && (
-            <div className="goal">
-              <span>Stockfish is going through the moves</span>
-              <progress value={progress} max={1} aria-label="Review progress" />
-            </div>
-          )}
-          {failed && (
-            <div className="note bad" role="alert">
-              <p>The engine stopped before it finished.</p>
-              <button className="quiet" onClick={() => (setFailed(false), setAttempt(attempt + 1))}>
-                Try again
-              </button>
-            </div>
-          )}
-          {notes && grades && (
-            <>
-              {notes.length > 1 && (
-                <EvalGraph
-                  values={notes.map((n) => winChance(n.score))}
-                  grades={grades}
-                  at={ply}
-                  onPick={visit}
-                />
-              )}
-              <Chips<"overview" | "moves">
-                label="Review"
-                value={tab}
-                onChange={setTab}
-                options={[
-                  { id: "overview", name: "Overview" },
-                  { id: "moves", name: "Move by move" },
-                ]}
-              />
-              {tab === "overview" && (
-                <Overview
-                  game={game}
-                  notes={notes}
-                  grades={grades}
-                  onFind={(g, side) => visit(nextWhere((x, i) => x === g && i % 2 === side)!)}
-                />
-              )}
-            </>
-          )}
-          {tab === "moves" && note && grade && (
-            <p className="say">
-              <GradeIcon grade={grade} />
+      <section className="panel">
+        <div className="review-heading">
+          <BotFace bot={bot} size={48} />
+          <div>
+            <h1>
+              {game.result === "win" ? "Win" : game.result === "loss" ? "Loss" : "Draw"} against{" "}
+              {bot.name}
+            </h1>
+            {opening?.name && <p className="fine">{opening.name}</p>}
+          </div>
+        </div>
+        {!game.moves.length && <p>No moves to analyse.</p>}
+        {game.moves.length > 0 && !notes && !failed && (
+          <div className="goal">
+            <span>Stockfish is going through the moves</span>
+            <progress value={progress} max={1} aria-label="Review progress" />
+          </div>
+        )}
+        {failed && (
+          <div className="note bad" role="alert">
+            <p>The engine stopped before it finished.</p>
+            <button className="quiet" onClick={() => (setFailed(false), setAttempt(attempt + 1))}>
+              Try again
+            </button>
+          </div>
+        )}
+        {notes && grades && (
+          <>
+            <div className="accuracy">
+              <span>Accuracy</span>
               <span>
-                <strong>{sans[ply - 1]}</strong> {SAY[grade]} {better && <>{better} was better.</>}
+                You <strong>{accuracy(notes, mySide)?.toFixed(1) ?? "–"}</strong>
               </span>
-              <b>{scoreText(note.score)}</b>
-            </p>
-          )}
-          {notes && (
-            <div className="row">
-              {nextSlip !== null && (
-                <button className="primary" onClick={() => visit(nextSlip)}>
-                  {tab === "overview"
-                    ? "Show my mistakes"
-                    : nextSlip > ply
-                      ? "Next mistake"
-                      : "Back to the first mistake"}
-                </button>
-              )}
-              {cards.length > 0 && (
-                <button
-                  className="quiet"
-                  disabled={allSaved}
-                  onClick={() => (setState((s) => addCards(s, cards)), setSaved(true))}
-                >
-                  {allSaved
-                    ? "Saved to your missed puzzles"
-                    : `Save ${cards.length === 1 ? "it as a puzzle" : `${cards.length} as puzzles`}`}
-                </button>
-              )}
+              <span>
+                {bot.name}{" "}
+                <strong>{accuracy(notes, mySide === 0 ? 1 : 0)?.toFixed(1) ?? "–"}</strong>
+              </span>
             </div>
-          )}
-          {(tab === "moves" || !notes) && (
-            <>
-              {notes && linesOn && !ended && <EngineLines fen={fens[ply]} insight={insight} />}
-              <MoveList sans={sans} at={ply} onPick={visit} marks={grades} />
-              <Toggle
-                label="Engine lines"
-                hint="Stockfish's top three from any position"
-                on={linesOn}
-                onChange={(engineLines) =>
-                  setState((s) => ({ ...s, settings: { ...s.settings, engineLines } }))
-                }
+            {notes.length > 1 && (
+              <EvalGraph
+                values={notes.map((n) => winChance(n.score))}
+                grades={grades}
+                at={ply}
+                onPick={visit}
               />
-            </>
-          )}
-          <button className="quiet" onClick={() => go("play")}>
-            Play again
+            )}
+            {cards.length > 0 && (
+              <section className="save-puzzles">
+                <div role="status">
+                  <Icon name="puzzles" />
+                  <strong>
+                    {allSaved
+                      ? `${cards.length} saved in Puzzles · Missed`
+                      : `${cards.length} ${cards.length === 1 ? "mistake" : "mistakes"} to practise`}
+                  </strong>
+                </div>
+                {allSaved ? (
+                  <button className="quiet" onClick={() => go("puzzles/retry")}>
+                    Open missed puzzles <Icon name="next" />
+                  </button>
+                ) : (
+                  <button
+                    className="primary"
+                    onClick={() => (setState((s) => addCards(s, cards)), setSaved(true))}
+                  >
+                    {cards.length === 1 ? "Save as a puzzle" : "Save as puzzles"}
+                  </button>
+                )}
+              </section>
+            )}
+            <Chips<"overview" | "moves">
+              label="Review"
+              value={tab}
+              onChange={setTab}
+              options={[
+                { id: "overview", name: "Overview" },
+                { id: "moves", name: "Move by move" },
+              ]}
+            />
+          </>
+        )}
+        {tab === "moves" && note && grade && (
+          <p className="say" role="status">
+            <GradeIcon grade={grade} />
+            <span>
+              <strong>{sans[ply - 1]}</strong> {SAY[grade]} {better && <>{better} was better.</>}
+            </span>
+            <b>{scoreText(note.score)}</b>
+          </p>
+        )}
+        {notes && nextSlip !== null && (
+          <button
+            className={cards.length && !allSaved ? "quiet" : "primary"}
+            onClick={() => visit(nextSlip)}
+          >
+            {tab === "overview"
+              ? "Show my mistakes"
+              : nextSlip > ply
+                ? "Next mistake"
+                : "Back to the first mistake"}
           </button>
-        </section>
-      </div>
+        )}
+        {notes && grades && tab === "overview" && (
+          <Overview
+            game={game}
+            notes={notes}
+            grades={grades}
+            onFind={(g, side) => visit(nextWhere((x, i) => x === g && i % 2 === side)!)}
+          />
+        )}
+        {(tab === "moves" || !notes) && (
+          <>
+            {notes && linesOn && !ended && <EngineLines fen={fens[ply]} insight={insight} />}
+            <MoveList sans={sans} at={ply} onPick={visit} marks={grades} />
+            <Toggle
+              label="Engine lines"
+              hint="Stockfish's top three from any position"
+              on={linesOn}
+              onChange={(engineLines) =>
+                setState((s) => ({ ...s, settings: { ...s.settings, engineLines } }))
+              }
+            />
+          </>
+        )}
+        <button className="quiet" onClick={() => go("play")}>
+          Play again
+        </button>
+      </section>
     </div>
   );
 }
 
-/** Both players side by side: accuracy, how many of each kind of move, and the level they played at. */
+/** Move counts and estimated playing strength for both sides. */
 function Overview({
   game,
   notes,
@@ -320,23 +361,10 @@ function Overview({
             <td />
             <th scope="col">You</th>
             <td />
-            <th scope="col">
-              <BotFace bot={bot} size={40} />
-              {bot.name}
-            </th>
+            <th scope="col">{bot.name}</th>
           </tr>
         </thead>
         <tbody>
-          <tr className="score">
-            <th scope="row">Accuracy</th>
-            <td>
-              <b>{accuracy(notes, me.side)?.toFixed(1) ?? "–"}</b>
-            </td>
-            <td />
-            <td>
-              <b>{accuracy(notes, them.side)?.toFixed(1) ?? "–"}</b>
-            </td>
-          </tr>
           {GRADES.filter((g) => g !== "book" || !game.shuffle).map((g) => (
             <tr key={g}>
               <th scope="row">{GRADE_NAMES[g]}</th>
@@ -410,7 +438,10 @@ function EvalGraph({
             <i
               key={i}
               className={`g-${g}`}
-              style={{ left: `${x(i) / 3}%`, top: `${(y(values[i]) / 60) * 76}px` }}
+              style={{
+                left: `${x(i) / 3}%`,
+                top: `calc(var(--graph-height) * ${y(values[i]) / 60})`,
+              }}
             />
           ),
       )}

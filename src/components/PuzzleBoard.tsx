@@ -13,10 +13,14 @@ export type PuzzleState = ReturnType<typeof usePuzzle>;
 export function PuzzleBoard({
   puzzle,
   onVerdict,
+  header,
+  footer,
   children,
 }: {
   puzzle: PuzzleLike;
   onVerdict: (solved: boolean, ms: number) => void;
+  header?: React.ReactNode;
+  footer?: (state: PuzzleState) => React.ReactNode;
   children: (state: PuzzleState) => React.ReactNode;
 }) {
   const s = usePuzzle(puzzle, onVerdict);
@@ -33,18 +37,22 @@ export function PuzzleBoard({
   const home = s.wrong ? s.retry : browsing ? () => goTo(s.played.length) : undefined;
   return (
     <>
-      <div className="stage" onPointerDown={home && ((e) => !isRightClick(e) && home())}>
-        <Board
-          fen={s.seen[at]}
-          flipped={s.me === "b"}
-          movable={!home && (s.phase === "solve" || s.phase === "reply") ? s.me : null}
-          onMove={s.move}
-          lastMove={last ? [last.slice(0, 2), last.slice(2, 4)] : null}
-          marks={mark && last ? { [last.slice(2, 4)]: mark } : {}}
-          label="Puzzle board"
-        />
+      <div className="stage">
+        {header}
+        <div onPointerDown={home && ((e) => !isRightClick(e) && home())}>
+          <Board
+            fen={s.seen[at]}
+            flipped={s.me === "b"}
+            movable={!home && (s.phase === "solve" || s.phase === "reply") ? s.me : null}
+            onMove={s.move}
+            lastMove={last ? [last.slice(0, 2), last.slice(2, 4)] : null}
+            marks={mark && last ? { [last.slice(2, 4)]: mark } : {}}
+            label="Puzzle board"
+          />
+        </div>
+        {footer?.(s)}
       </div>
-      <div className="side">{children(s)}</div>
+      <div className={header ? "panel training" : "side"}>{children(s)}</div>
     </>
   );
 }

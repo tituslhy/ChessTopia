@@ -36,10 +36,10 @@ function LevelForm({ of }: { of: RatingKey }) {
     return (
       <div className="row">
         <button
-          className="quiet"
+          className="restart"
           onClick={() => (setText(String(now)), setKeys([of]), setUndo(null), setOpen(true))}
         >
-          Start ratings over
+          <Icon name="undo" /> Start again from…
         </button>
         {undo && (
           <button
@@ -140,7 +140,9 @@ export function Progress({ show }: { show?: string }) {
 
   return (
     <div className="progress-page">
-      <h1>Your ratings</h1>
+      <h1>
+        <Icon name="progress" /> Your ratings
+      </h1>
       <div className="ratings" role="group" aria-label="Choose a rating">
         {KEYS.map((k) => (
           <button key={k} aria-pressed={k === key} onClick={() => setKey(k)}>
@@ -150,12 +152,14 @@ export function Progress({ show }: { show?: string }) {
               {s.ratings[k].rd > SETTLED_RD && <sup>?</sup>}
             </strong>
             <small>
-              {s.ratings[k].games} {k === "puzzle" ? "puzzles" : "games"}
+              {s.ratings[k].games} {k === "puzzle" ? "puzzle" : "game"}
+              {s.ratings[k].games !== 1 && "s"}
             </small>
           </button>
         ))}
       </div>
-      <section className="panel">
+      <section className="panel trend">
+        <h2>{nameOf(key)} rating</h2>
         <div className="stats four">
           {(
             [
@@ -172,39 +176,48 @@ export function Progress({ show }: { show?: string }) {
           ))}
         </div>
         <RatingChart key={key} points={points} name={nameOf(key)} />
-        <p className="fine">
-          {r.rd > SETTLED_RD
-            ? `Still settling: your true level is probably within ${Math.round(r.rd * 1.96)} points of this. Each result moves it a lot, up or down, and the swings shrink as you play.`
-            : `Settled to within about ${Math.round(r.rd * 1.96)} points.`}{" "}
-          Beating someone at your own level gains as much as losing costs. You gain less for beating
-          a much weaker bot, and lose less to a much stronger one.
-        </p>
+        <details>
+          <summary>How this rating works</summary>
+          <p className="fine">
+            {r.rd > SETTLED_RD
+              ? `This rating is still settling. Your true level is probably within ${Math.round(r.rd * 1.96)} points of this. Each result moves it a lot, up or down, and the swings shrink as you play.`
+              : `Settled to within about ${Math.round(r.rd * 1.96)} points.`}{" "}
+            Beating someone at your own level gains as much as losing costs. You gain less for
+            beating a much weaker bot, and lose less to a much stronger one.
+          </p>
+        </details>
         <LevelForm of={key} />
       </section>
 
       <div className="columns">
         <section className="panel">
           <h2>Against each style</h2>
-          <table>
-            <thead>
-              <tr>
-                <th>Style</th>
-                <th>Won</th>
-                <th>Drawn</th>
-                <th>Lost</th>
-              </tr>
-            </thead>
-            <tbody>
-              {styles.map((x) => (
-                <tr key={x.id} className={x.n ? "" : "none"}>
-                  <th scope="row">{TEMPERAMENTS[x.id].label}s</th>
-                  <td>{x.wins}</td>
-                  <td>{x.draws}</td>
-                  <td>{x.losses}</td>
+          {!s.games.length ? (
+            <p className="empty">
+              After your first game, compare how you do against attackers, traders and other styles.
+            </p>
+          ) : (
+            <table>
+              <thead>
+                <tr>
+                  <th>Style</th>
+                  <th>Won</th>
+                  <th>Drawn</th>
+                  <th>Lost</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {styles.map((x) => (
+                  <tr key={x.id} className={x.n ? "" : "none"}>
+                    <th scope="row">{TEMPERAMENTS[x.id].label}s</th>
+                    <td>{x.wins}</td>
+                    <td>{x.draws}</td>
+                    <td>{x.losses}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
         </section>
         <section className="panel">
           <h2>Weakest themes</h2>
@@ -222,7 +235,7 @@ export function Progress({ show }: { show?: string }) {
             </ul>
           ) : (
             <p className="empty">
-              Solve a few more puzzles and the ideas you miss most show up here.
+              Try three puzzles on the same theme to see your success rate here.
             </p>
           )}
         </section>
@@ -249,14 +262,15 @@ export function Progress({ show }: { show?: string }) {
                       })}
                     </small>
                   </span>
-                  {g.delta !== undefined ? <Delta n={g.delta} /> : <small>practice</small>}
+                  {g.delta !== undefined ? <Delta n={g.delta} /> : <small>Practice</small>}
+                  <Icon name="next" />
                 </button>
               </li>
             ))}
           </ul>
         ) : (
           <p className="empty">
-            No games yet. <a href="#/play">Pick a fight</a>
+            No games yet. <a href="#/play">Play a bot</a>
           </p>
         )}
       </section>

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 
 export interface Point {
   t: number;
@@ -9,8 +9,17 @@ export interface Point {
 export function RatingChart({ points, name }: { points: Point[]; name: string }) {
   const box = useRef<SVGSVGElement>(null);
   const [hover, setHover] = useState<number | null>(null);
-  const W = 640;
-  const H = 220;
+  const [W, setWidth] = useState(640);
+  useLayoutEffect(() => {
+    const svg = box.current;
+    if (!svg) return;
+    const observer = new ResizeObserver(([entry]) =>
+      setWidth(Math.max(240, entry.contentRect.width)),
+    );
+    observer.observe(svg);
+    return () => observer.disconnect();
+  }, [points.length]);
+  const H = W < 500 ? 180 : 220;
   const pad = { l: 44, r: 16, t: 14, b: 26 };
   const view = useMemo(() => {
     const rs = points.map((p) => p.r);
@@ -24,14 +33,17 @@ export function RatingChart({ points, name }: { points: Point[]; name: string })
 
   if (points.length < 2)
     return (
-      <p className="empty">Two rated results and your {name.toLowerCase()} line starts here.</p>
+      <p className="empty">
+        {points.length ? "One more rated result" : "Two rated results"} will start your{" "}
+        {name.toLowerCase()} chart.
+      </p>
     );
 
   const x = (i: number) => pad.l + (i / (points.length - 1)) * (W - pad.l - pad.r);
   const y = (r: number) => pad.t + (1 - (r - view.lo) / (view.hi - view.lo)) * (H - pad.t - pad.b);
   const date = (t: number) =>
     new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short" });
-  const at = hover ?? points.length - 1;
+  const at = Math.min(hover ?? points.length - 1, points.length - 1);
   const p = points[at];
   const track = (clientX: number) => {
     const b = box.current!.getBoundingClientRect();
@@ -42,10 +54,17 @@ export function RatingChart({ points, name }: { points: Point[]; name: string })
 
   return (
     <figure className="chart">
-      <figcaption>
+      <figcaption aria-live="polite">
         <strong>{p.r}</strong> <span>{hover === null ? "now" : date(p.t)}</span>
       </figcaption>
       <svg
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+          e.preventDefault();
+          setHover(Math.max(0, Math.min(points.length - 1, at + (e.key === "ArrowLeft" ? -1 : 1))));
+        }}
+        onBlur={() => setHover(null)}
         ref={box}
         viewBox={`0 0 ${W} ${H}`}
         role="img"
