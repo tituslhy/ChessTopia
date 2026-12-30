@@ -856,6 +856,13 @@ export async function givesUp(
   return before;
 }
 
+/** What both sides' pieces are worth together, without pawns. A full board has 62. */
+const pieceValue = (game: Chess) =>
+  game
+    .board()
+    .flat()
+    .reduce((n, p) => n + (!p || p.type === "k" || p.type === "p" ? 0 : VALUE[p.type]), 0);
+
 /** Nobody agrees to a draw before the game has got going. In half-moves. */
 export const DRAW_FROM = 30;
 /** After a refusal, this many half-moves pass before the next offer. */
@@ -881,12 +888,50 @@ export async function takesDraw(
   const misjudged = bot.rating < 1400 ? 0.1 : bot.rating < 1900 ? 0.05 : 0.02;
   const chance = 1 - winChance(score) + (rng() * 2 - 1) * misjudged;
   if (opponent.shortOfTime) return chance < 0.2;
-  const pieces = game
-    .board()
-    .flat()
-    .reduce((n, p) => n + (!p || p.type === "k" || p.type === "p" ? 0 : VALUE[p.type]), 0);
+  const pieces = pieceValue(game);
   const edge = Math.max(-400, Math.min(400, bot.rating - opponent.rating)) / 400;
   // With few pieces left there's little to outplay anybody with.
   const ambition = pieces <= 12 ? 0 : edge * (edge > 0 ? 0.15 : 0.08);
   return chance <= (BOLD.has(bot.temperament) ? 0.51 : 0.55) - ambition;
+}
+
+/** The most draws a bot offers in one game. */
+export const MOST_OFFERS = 3;
+/** Bots wait a little longer than you may before they bring it up. In half-moves. */
+const OFFER_FROM = 40;
+/** How likely each character is to ask, each time a draw would make sense. */
+const SOCIABLE: Record<Temperament, number> = {
+  trader: 0.4,
+  turtle: 0.3,
+  allrounder: 0.25,
+  wildcard: 0.12,
+  attacker: 0.1,
+};
+
+/**
+ * Whether the bot offers a draw, having just moved. People do it in a level
+ * endgame, or when they're somewhat worse and hoping to get away with it. Never
+ * in the middle of an exchange, nor to somebody who's running out of time.
+ */
+export async function offersDraw(
+  bot: Bot,
+  game: Chess,
+  search: Search,
+  opponent: { rating: number; shortOfTime: boolean },
+  rng: () => number = Math.random,
+): Promise<boolean> {
+  const history = game.history({ verbose: true });
+  if (bot.level === 0 || history.length < OFFER_FROM || opponent.shortOfTime) return false;
+  if (game.isGameOver() || game.isCheck() || history.slice(-2).some((m) => m.captured))
+    return false;
+  const pieces = pieceValue(game);
+  if (pieces > 26 || rng() > SOCIABLE[bot.temperament]) return false;
+  const { lines } = await search(game.fen(), "nodes 60000", 1);
+  const score = lines[0]?.score;
+  if (!score || score.type === "mate") return false;
+  const chance = 1 - winChance(score);
+  const level = pieces <= 14 && Math.abs(chance - 0.5) < 0.05;
+  // Against somebody much weaker it would rather keep trying.
+  const worse = chance > 0.2 && chance < 0.42 && bot.rating < opponent.rating + 300;
+  return level || (worse && rng() < 0.5);
 }

@@ -7,6 +7,7 @@ import {
   botById,
   chooseMove,
   givesUp,
+  offersDraw,
   takesDraw,
   DRAW_FROM,
   openingMove,
@@ -614,9 +615,13 @@ describe("banter", () => {
       "won",
       "lost",
       "drew",
+      "offers",
     ];
     for (const b of BOTS)
-      for (const m of moments) expect(lineFor(b, m, new Set()), `${b.id} ${m}`).toBeTruthy();
+      for (const m of moments)
+        // The Kraken doesn't do draws.
+        if (b.level || m !== "offers")
+          expect(lineFor(b, m, new Set()), `${b.id} ${m}`).toBeTruthy();
   });
   it("keeps swearing rare", () => {
     const rude = /fuck|shit|bitch|bastard|damn|bugger|bloody|\bhell\b|piss|\bass\b|asshole/i;
@@ -895,6 +900,52 @@ describe("offering a draw", () => {
   });
   it("doesn't let somebody nearly out of time off the hook", async () => {
     expect(await ask("saffron", rooks, 0, 1700, true)).toBe(false);
+  });
+});
+
+describe("a bot offering a draw", () => {
+  /** A long quiet game: kings step to and fro, and the bot (Black) has just moved. */
+  const game = (fen: string, plies = 40) => {
+    const g = newGame(fen);
+    const steps = ["e1e2", "e8e7", "e2e1", "e7e8"];
+    // Repeating is how it gets long, so the history is what counts here, not the board.
+    for (let i = 0; i < plies; i++) g.move(steps[i % 4]);
+    (g as { isGameOver: () => boolean }).isGameOver = () => false;
+    return g;
+  };
+  const rooks = "r3k3/8/8/8/8/8/8/R3K3 w - - 0 1";
+  const pawns = "4k3/pp5p/8/8/8/8/PP5P/4K3 w - - 0 1";
+  const ask = (
+    id: string,
+    fen: string,
+    cp: number,
+    o: Partial<{ plies: number; rating: number; shortOfTime: boolean; luck: number }> = {},
+  ) =>
+    offersDraw(
+      botById(id),
+      game(fen, o.plies) as never,
+      (async () => ({
+        best: null,
+        lines: [{ pv: [], score: { type: "cp", value: cp } }],
+      })) as never,
+      { rating: o.rating ?? 1700, shortOfTime: o.shortOfTime ?? false },
+      () => o.luck ?? 0,
+    );
+  it("does it in a level endgame, or when a bit worse", async () => {
+    expect(await ask("greta", pawns, 0)).toBe(true);
+    expect(await ask("greta", rooks, 150)).toBe(true);
+  });
+  it("doesn't when it's better, or already lost", async () => {
+    expect(await ask("greta", pawns, -150)).toBe(false);
+    expect(await ask("greta", pawns, 900)).toBe(false);
+  });
+  it("leaves you alone early on and in time trouble", async () => {
+    expect(await ask("greta", pawns, 0, { plies: 36 })).toBe(false);
+    expect(await ask("greta", pawns, 0, { shortOfTime: true })).toBe(false);
+  });
+  it("asks more readily as a trader than as an attacker", async () => {
+    expect(await ask("otto", pawns, 0, { luck: 0.3 })).toBe(true);
+    expect(await ask("raja", pawns, 0, { luck: 0.3 })).toBe(false);
   });
 });
 

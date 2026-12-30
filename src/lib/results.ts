@@ -154,6 +154,8 @@ export function resumeGame(s: State, g: GameRecord): State {
     at: Date.now(),
     clocks: g.clocks!,
     ...(resigned(g) && g.result === "win" && { playOn: true }),
+    // Changed your mind about a draw: the bot doesn't bring it up again straight away.
+    ...(g.reason === AGREED && { botOffer: { at: moves.length, count: 1, open: false } }),
   };
   // The game isn't over after all, so its mistakes aren't settled yet either.
   const retry = s.puzzles.retry.filter((c) => !isFrom(c, id));

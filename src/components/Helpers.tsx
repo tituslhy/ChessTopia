@@ -30,6 +30,20 @@ export function Helpers({
   ));
 }
 
+export function OffersToggle() {
+  const on = useStore((s) => s.settings.drawOffers);
+  return (
+    <Toggle
+      label="Draw offers"
+      hint="Bots may offer you a draw, at most three times a game"
+      on={on}
+      onChange={(drawOffers) =>
+        setState((s) => ({ ...s, settings: { ...s.settings, drawOffers } }))
+      }
+    />
+  );
+}
+
 export function ChatToggle() {
   const on = useStore((s) => s.settings.chat);
   return (

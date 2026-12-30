@@ -1,6 +1,6 @@
 import { newGame } from "./rules";
 import wasm from "onnxruntime-web/ort-wasm-simd-threaded.wasm?url";
-import { givesUp, takesDraw, think, type Bot, type Thought } from "./bots";
+import { givesUp, offersDraw, takesDraw, think, type Bot, type Thought } from "./bots";
 import { Engine } from "./engine";
 import { MAIA_MODEL, type Maia } from "./maia";
 import { PORTRAITS } from "./portraits";
@@ -96,7 +96,9 @@ export function botGivesUp(
   );
 }
 
-export async function botTakesDraw(
+/** Draws: whether the bot agrees to yours, or offers one of its own. */
+export async function botOnDraw(
+  what: "takes" | "offers",
   bot: Bot,
   startFen: string | undefined,
   moves: string[],
@@ -105,7 +107,7 @@ export async function botTakesDraw(
 ): Promise<boolean> {
   const game = newGame(startFen);
   moves.forEach((m) => game.move(m));
-  return takesDraw(
+  return (what === "takes" ? takesDraw : offersDraw)(
     bot,
     game,
     (fen, go, multipv) => engineFor("bot").search(fen, go, { multipv, signal }),

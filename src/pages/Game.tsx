@@ -7,7 +7,7 @@ import { Piece, type PieceType } from "../components/Piece";
 import { Dialog, Delta, Icon, signed } from "../components/ui";
 import { botById, type Bot } from "../lib/bots";
 import { GradeIcon } from "../components/Grade";
-import { ChatToggle, Helpers } from "../components/Helpers";
+import { ChatToggle, Helpers, OffersToggle } from "../components/Helpers";
 import { stakes } from "../lib/rating";
 import { BOT_RD, canResume, calledOff, currentRating, resumeGame } from "../lib/results";
 import { positions, type Grade } from "../lib/review";
@@ -356,7 +356,7 @@ export function GameScreen({
     setState((s) =>
       s.live ? { ...s, live: { ...s.live, assists: { ...s.live.assists, [key]: on } } } : s,
     );
-  const showSlip = !leaving && g.slip && dismissed !== g.slip.ply && !browsing;
+  const showSlip = !leaving && !g.offered && g.slip && dismissed !== g.slip.ply && !browsing;
 
   return (
     <GameFrame
@@ -457,6 +457,21 @@ export function GameScreen({
             </div>
           </Dialog>
         )}
+        {g.offered && !leaving && (
+          <section className="panel note" role="status">
+            <p>
+              <strong>{g.bot.name}</strong> offers a draw.
+            </p>
+            <div className="row">
+              <button className="quiet" onClick={g.acceptDraw}>
+                Accept
+              </button>
+              <button className="quiet" onClick={g.declineDraw}>
+                Play on
+              </button>
+            </div>
+          </section>
+        )}
         {showSlip && (
           <section className="panel note" role="status">
             <p>
@@ -550,6 +565,7 @@ export function GameScreen({
             <div className="toggles">
               {assists && <Helpers value={assists} onChange={setHelp} />}
               <ChatToggle />
+              <OffersToggle />
             </div>
             <button className="primary" onClick={() => setOptions(false)}>
               Done

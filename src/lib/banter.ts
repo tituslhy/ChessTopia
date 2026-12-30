@@ -12,7 +12,8 @@ export type Moment =
   | "takeback"
   | "won"
   | "lost"
-  | "drew";
+  | "drew"
+  | "offers"; // the bot offers a draw
 
 type Voice = Partial<Record<Moment, string[]>>;
 
@@ -44,6 +45,7 @@ export const VOICES: Record<string, Voice> = {
     won: ["I WON? I fucking WON! Can I put this on my CV?"],
     lost: ["That was so educational! What happened?"],
     drew: ["Nobody got fired! Great meeting!"],
+    offers: ["Um, my manager says we could call it a draw? Is that a thing?"],
   },
   shelly: {
     hello: ["Shh. Hello, dear.", "Welcome in. No running, no shouting, no early queens."],
@@ -63,6 +65,7 @@ export const VOICES: Record<string, Voice> = {
     won: ["And that's closing time, dear."],
     lost: ["Well played. I'll go and shelve something."],
     drew: ["A nice quiet afternoon for everyone."],
+    offers: ["Shall we call it a draw, dear? It's nearly closing time."],
   },
   rocket: {
     hello: ["Hi hi hi, I'm double parked, let's go!", "Got nine drops left and one king to find."],
@@ -82,6 +85,7 @@ export const VOICES: Record<string, Voice> = {
     won: ["BOOM! Delivered! Five stars, please!"],
     lost: ["Okay, so maybe ONE brake."],
     drew: ["A draw?! Who do I leave this with?!"],
+    offers: ["Draw? I've got a hot curry going cold here."],
   },
   mabel: {
     hello: [
@@ -104,6 +108,7 @@ export const VOICES: Record<string, Voice> = {
     won: ["There we are, pet. Now shoo, my show's on."],
     lost: ["Lovely game. I'm telling everyone you cheated."],
     drew: ["All square. Have a biscuit."],
+    offers: ["Shall we say a draw, pet? I've dropped a stitch."],
   },
   ziggy: {
     hello: [
@@ -126,6 +131,7 @@ export const VOICES: Record<string, Voice> = {
     won: ["AND THAT'S THE TRICK! It was the whole game!"],
     lost: ["Losing was step one. Wait till you see step two."],
     drew: ["The rarest trick of all: absolutely nothing."],
+    offers: ["One-time offer: a draw. No small print. Honest."],
   },
   bruno: {
     hello: ["I'm a wall. You're a guy running at a wall.", "Hey. Mind the wet cement."],
@@ -145,6 +151,7 @@ export const VOICES: Record<string, Voice> = {
     won: ["Wall one, you nil."],
     lost: ["Huh. You brought a wrecking ball."],
     drew: ["Wall's still standing. I'll take it."],
+    offers: ["Draw? This wall's not moving, and neither is yours."],
   },
   blaze: {
     hello: ["Hi! Have you got a minute for a quick chat?", "This is a safe space. For me."],
@@ -164,6 +171,7 @@ export const VOICES: Record<string, Voice> = {
     won: ["Thank you for your time. Security will see you out."],
     lost: ["Well. I'll need to have a quick chat with myself."],
     drew: ["Let's call it a mutual agreement."],
+    offers: ["How would you feel about a draw? A win for both of us."],
   },
   olive: {
     hello: [
@@ -186,6 +194,7 @@ export const VOICES: Record<string, Voice> = {
     won: ["I'm going to need you to cite me."],
     lost: ["I want a refund on that book."],
     drew: ["Theoretically equal! I love it here!"],
+    offers: ["In theory this is equal. Draw?"],
   },
   gus: {
     hello: [
@@ -208,6 +217,7 @@ export const VOICES: Record<string, Voice> = {
     won: ["Uncle eat salt more than you eat rice. Again?"],
     lost: ["Wah, steady lah you. Next one uncle serious already."],
     drew: ["Draw also good. Nobody need to pay."],
+    offers: ["Eh, draw lah. Kopi getting cold already."],
   },
   dex: {
     hello: ["ticket opened. issue: you", "one sec, resetting someone's password. ok go"],
@@ -227,6 +237,7 @@ export const VOICES: Record<string, Voice> = {
     won: ["ez. jk i need a lie down"],
     lost: ["that doesn't count i was at 2% battery"],
     drew: ["a draw?? escalating this??"],
+    offers: ["gonna close this ticket as 'draw'. ok?"],
   },
   penny: {
     hello: [
@@ -249,6 +260,7 @@ export const VOICES: Record<string, Voice> = {
     won: ["As the numbers predicted. Roughly."],
     lost: ["Small sample. Let's play again."],
     drew: ["Statistically, we're the same person."],
+    offers: ["My model says 50-50. Draw?"],
   },
   mortimer: {
     hello: ["It works. Nobody touch anything.", "Hello. Please don't make any sudden changes."],
@@ -268,6 +280,7 @@ export const VOICES: Record<string, Voice> = {
     won: ["Zero downtime."],
     lost: ["It worked on my bloody board."],
     drew: ["No changes, no bugs. Perfect release."],
+    offers: ["It's stable. Let's not touch it. Draw?"],
   },
   juno: {
     hello: ["Shoes off, listening ears on!", "Today we're learning about gambits and sharing!"],
@@ -287,6 +300,7 @@ export const VOICES: Record<string, Voice> = {
     won: ["Gold star for me!"],
     lost: ["You get the big sticker. I'm fine. It's fine."],
     drew: ["Everybody wins! Nap time!"],
+    offers: ["Shall we share this one? Sharing is a draw!"],
   },
   saffron: {
     hello: ["Lie back. This won't hurt. Much.", "Hello, gorgeous. When did you last floss?"],
@@ -306,6 +320,7 @@ export const VOICES: Record<string, Voice> = {
     won: ["All done! You were ever so brave."],
     lost: ["Well, well. Not a single cavity."],
     drew: ["Same time in six months?"],
+    offers: ["I think we can stop drilling. Draw?"],
   },
   raja: {
     hello: [
@@ -328,6 +343,7 @@ export const VOICES: Record<string, Voice> = {
     won: ["WINNERS! Pizza for everybody!"],
     lost: ["Heads up. We were magnificent for nine minutes."],
     drew: ["A point away from home. I'll take it."],
+    offers: ["Good match, coach. Shake hands? Draw?"],
   },
   greta: {
     hello: ["Shoes off. Bikes in the rack.", "I've locked everything. Twice. Hello."],
@@ -347,6 +363,7 @@ export const VOICES: Record<string, Voice> = {
     won: ["Locked up for the night. Good evening."],
     lost: ["The window. It's always the window."],
     drew: ["Nothing got in. A perfect day."],
+    offers: ["All locked up on both sides. Draw?"],
   },
   otto: {
     hello: ["Thirty-two parts. Twenty-eight too many.", "I have read the manual. Have you?"],
@@ -366,6 +383,7 @@ export const VOICES: Record<string, Voice> = {
     won: ["Works perfectly. That will be a call-out fee."],
     lost: ["Back to the workshop. I love the workshop."],
     drew: ["Stable. I can live with stable."],
+    offers: ["Nothing left here to fix. Draw?"],
   },
   fig: {
     hello: [
@@ -388,6 +406,7 @@ export const VOICES: Record<string, Voice> = {
     won: ["And that was the caramel one."],
     lost: ["You read the ingredients. Nobody reads the ingredients!"],
     drew: ["We both skipped dessert. Shame."],
+    offers: ["Split the last bun with you. Draw?"],
   },
   nix: {
     hello: [
@@ -410,6 +429,7 @@ export const VOICES: Record<string, Voice> = {
     won: ["Congratulations! No refunds!"],
     lost: ["Wait, YOU read the contract?"],
     drew: ["We both got away with it. Delicious."],
+    offers: ["I've had an offer: a draw. I'd take it before it goes."],
   },
   nadia: {
     hello: [
@@ -432,6 +452,7 @@ export const VOICES: Record<string, Voice> = {
     won: ["And we're home before bath time."],
     lost: ["Well done, sweetheart. I'm so proud and so furious."],
     drew: ["Fine. You can BOTH go to your rooms."],
+    offers: ["School pickup in four minutes. Draw?"],
   },
   viktor: {
     hello: [
@@ -454,6 +475,7 @@ export const VOICES: Record<string, Voice> = {
     won: ["Endgame. Always, always endgame."],
     lost: ["Is okay. I take it apart tonight. I find the problem."],
     drew: ["Draw is victory with better posture."],
+    offers: ["Is draw. We both know. Shake hand."],
   },
   ingrid: {
     hello: [
@@ -476,6 +498,7 @@ export const VOICES: Record<string, Voice> = {
     won: ["Landed safely. Mine, that is."],
     lost: ["You were very low and very fast. Well flown."],
     drew: ["Everyone down in one piece. Good."],
+    offers: ["Both aircraft holding level. Requesting a draw."],
   },
   aldous: {
     hello: ["Good evening. Do you have a reservation?", "Welcome. I'm afraid you can't come in."],
@@ -495,6 +518,7 @@ export const VOICES: Record<string, Voice> = {
     won: ["Mind the step on your way out."],
     lost: ["Well, I'll be buggered. Do come in."],
     drew: ["Shall we both wait for the taxi?"],
+    offers: ["Might I suggest a draw? Most civilised."],
   },
   baroness: {
     hello: [
@@ -517,6 +541,7 @@ export const VOICES: Record<string, Voice> = {
     won: ["Sign here. And here. And off you go."],
     lost: ["Impossible. I shall appeal. I shall appeal everything."],
     drew: ["Irreconcilable differences."],
+    offers: ["My client is prepared to settle. A draw."],
   },
   farah: {
     hello: [
@@ -539,6 +564,7 @@ export const VOICES: Record<string, Voice> = {
     won: ["Discharged. Rest, fluids, better openings."],
     lost: ["Well, you're healthy. Go home."],
     drew: ["Both stable. My favourite kind of night."],
+    offers: ["Both patients are stable. Draw?"],
   },
   desmond: {
     hello: ["Please take a number.", "Good morning. Did you bring form 27B?"],
@@ -558,6 +584,7 @@ export const VOICES: Record<string, Voice> = {
     won: ["Case closed."],
     lost: ["Approved. Reluctantly."],
     drew: ["Referred to committee."],
+    offers: ["I have a form here for a draw. Sign at the bottom?"],
   },
   siew: {
     hello: [
@@ -580,6 +607,7 @@ export const VOICES: Record<string, Voice> = {
     won: ["All sold! See you tomorrow, come early."],
     lost: ["Wah, you very good at bargaining."],
     drew: ["Fair price. Both of us go home happy."],
+    offers: ["Okay lah, half price each. Draw?"],
   },
   theo: {
     hello: [
@@ -602,6 +630,7 @@ export const VOICES: Record<string, Voice> = {
     won: ["And... time! So close! Not really!"],
     lost: ["New record. I'm going to have to rebuild the whole room."],
     drew: ["The door's stuck. For both of us."],
+    offers: ["Neither of us is getting out of this room. Draw?"],
   },
   marcus: {
     hello: [
@@ -624,6 +653,7 @@ export const VOICES: Record<string, Voice> = {
     won: ["Cool down, stretch, same time Thursday!"],
     lost: ["You put the work in. I respect it. I hate it."],
     drew: ["Even reps. Balanced. I'm shaking."],
+    offers: ["Great session, champ. Shake on a draw?"],
   },
   rosa: {
     hello: ["Come in, mind the seedlings.", "No hurry. Nothing here grows faster if you shout."],
@@ -643,6 +673,7 @@ export const VOICES: Record<string, Voice> = {
     won: ["You reap what you sow, love."],
     lost: ["Well. That's what I get for leaving the gate open."],
     drew: ["A quiet harvest for both of us."],
+    offers: ["Nothing more will grow here. A draw?"],
   },
   idris: {
     hello: ["Take a seat. The usual?", "Just a little off the sides, then."],
@@ -662,6 +693,7 @@ export const VOICES: Record<string, Voice> = {
     won: ["There we go. Short back, no sides, no queen."],
     lost: ["Look at you. Sharp. Really sharp."],
     drew: ["Even all round. Can't ask for more."],
+    offers: ["That's even on both sides. Draw?"],
   },
   bea: {
     hello: ["Seven letters, 'about to be puzzled'. Hello, you.", "Oh good, someone new to annoy."],
@@ -681,6 +713,7 @@ export const VOICES: Record<string, Voice> = {
     won: ["And there's the last clue filled in."],
     lost: ["You solved me. In pen!"],
     drew: ["Two words, 'nobody's happy'. Honours even."],
+    offers: ["Four letters, 'nobody wins'. Draw?"],
   },
   carmen: {
     hello: ["You're late. Apron on. Let's cook.", "Service starts now. Hands!"],
@@ -700,6 +733,7 @@ export const VOICES: Record<string, Voice> = {
     won: ["Plates clean. Good service. Go home."],
     lost: ["Send my compliments. Damn it. That was perfect."],
     drew: ["Under-seasoned. For both of us."],
+    offers: ["Kitchen's closing. Draw. Yes, chef?"],
   },
   henrik: {
     hello: [
@@ -722,6 +756,7 @@ export const VOICES: Record<string, Voice> = {
     won: ["We are now closed. Exit through the gift shop."],
     lost: ["You walked out with the whole collection."],
     drew: ["Everything where I left it. Good day."],
+    offers: ["Let's leave it exactly as it is. A draw?"],
   },
   sunita: {
     hello: [
@@ -744,6 +779,7 @@ export const VOICES: Record<string, Voice> = {
     won: ["The balance is due immediately."],
     lost: ["Everything's in order. How disappointing."],
     drew: ["It balances. To the penny."],
+    offers: ["I've checked the books. They balance. Draw?"],
   },
   quill: {
     hello: ["Books away. This is a closed-board exam.", "Ah, a volunteer. How terribly brave."],
@@ -763,6 +799,7 @@ export const VOICES: Record<string, Voice> = {
     won: ["D minus. And I'm being generous."],
     lost: ["A plus. Now get the hell out of my classroom."],
     drew: ["B. Solid, unremarkable, B."],
+    offers: ["I'm prepared to give us both a pass. A draw?"],
   },
   kraken: {
     hello: [

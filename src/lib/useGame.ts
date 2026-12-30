@@ -2,13 +2,13 @@ import { newGame } from "./rules";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { botById } from "./bots";
 import { isAbort } from "./engine";
-import { DRAW_FROM, DRAW_WAIT } from "./bots";
-import { botGivesUp, botMove, botTakesDraw, resetEngine } from "./engines";
+import { DRAW_FROM, DRAW_WAIT, MOST_OFFERS } from "./bots";
+import { botGivesUp, botMove, botOnDraw, resetEngine } from "./engines";
 import { openingOf, useOpenings } from "./openings";
 import { gradesOf, noteOf, positions, type Grade } from "./review";
 import { AGREED, currentRating, finishGame, flagVerdict, verdict } from "./results";
 import { play, playMove } from "./sound";
-import { getState, NO_HELP, ratingKey, setState, type LiveGame } from "./store";
+import { getState, NO_HELP, ratingKey, setState, useStore, type LiveGame } from "./store";
 import { botThinkMs, lowMs } from "./time";
 import { useInsights, useThreat } from "./useInsights";
 
@@ -294,6 +294,12 @@ export function useGame(live: LiveGame, viewed: string) {
   const resign = () => end("loss", "You resigned", stopped());
 
   // ── Offering a draw: on your own turn, and not again straight after a no ──
+  const { botOffer } = live;
+  const offered = botOffer?.open === true && botOffer.at === moves.length && turn === color;
+  const opponent = () => ({
+    rating: currentRating(getState(), ratingKey(live)).r,
+    shortOfTime: live.tc !== null && left(color) <= lowMs(live.tc),
+  });
   const [offering, setOffering] = useState(false);
   const drawFrom = Math.max(
     DRAW_FROM,
@@ -301,18 +307,14 @@ export function useGame(live: LiveGame, viewed: string) {
   );
   /** Your own moves still to play before you can ask. */
   const drawIn = Math.max(0, Math.ceil((drawFrom - moves.length) / 2));
-  const canOffer = turn === color && !over && !paused && !offering && drawIn === 0;
+  const canOffer = turn === color && !offered && !over && !paused && !offering && drawIn === 0;
   useEffect(() => {
     if (!offering) return;
     // Moving or pausing takes the offer back.
     const abort = new AbortController();
     const asked = Date.now();
     let timer = 0;
-    const opponent = {
-      rating: currentRating(getState(), ratingKey(live)).r,
-      shortOfTime: live.tc !== null && left(color) <= lowMs(live.tc),
-    };
-    botTakesDraw(bot, startFen, moves, opponent, abort.signal)
+    botOnDraw("takes", bot, startFen, moves, opponent(), abort.signal)
       .then((yes) => {
         const wait = Math.max(0, 900 + Math.random() * 900 - (Date.now() - asked));
         timer = window.setTimeout(() => {
@@ -334,6 +336,59 @@ export function useGame(live: LiveGame, viewed: string) {
       setOffering(false);
     };
   }, [offering, moves, paused]);
+
+  // ── The bot offers one, once it has moved. It stands until you answer or move ──
+  const mayOffer =
+    useStore((s) => s.settings.drawOffers) &&
+    (botOffer === undefined ||
+      (botOffer.count < MOST_OFFERS && moves.length >= botOffer.at + DRAW_WAIT));
+  const pondered = useRef(-1);
+  useEffect(() => {
+    // Just turned yours down, so it isn't about to ask.
+    if (!mayOffer || over || paused || turn !== color || live.drawRefused === moves.length) return;
+    if (pondered.current === moves.length) return;
+    const abort = new AbortController();
+    let timer = 0;
+    botOnDraw("offers", bot, startFen, moves, opponent(), abort.signal)
+      .then((yes) => {
+        if (abort.signal.aborted) return;
+        // One look per position, however often you pause.
+        pondered.current = moves.length;
+        if (!yes) return;
+        timer = window.setTimeout(
+          () =>
+            setState((s) =>
+              s.live?.id === live.id && s.live.moves === moves && !s.live.paused
+                ? {
+                    ...s,
+                    live: {
+                      ...s.live,
+                      botOffer: {
+                        at: moves.length,
+                        count: (s.live.botOffer?.count ?? 0) + 1,
+                        open: true,
+                      },
+                    },
+                  }
+                : s,
+            ),
+          700,
+        );
+      })
+      // Never mind, then. The bot's own turn reports a broken engine.
+      .catch(() => {});
+    return () => {
+      abort.abort();
+      clearTimeout(timer);
+    };
+  }, [moves, paused, mayOffer]);
+  const acceptDraw = () => offered && end("draw", AGREED, stopped());
+  const declineDraw = () =>
+    setState((s) =>
+      s.live?.botOffer
+        ? { ...s, live: { ...s.live, botOffer: { ...s.live.botOffer, open: false } } }
+        : s,
+    );
   const leave = () => {
     if (free) setState((s) => ({ ...s, live: null }));
     else resign();
@@ -361,6 +416,9 @@ export function useGame(live: LiveGame, viewed: string) {
     takeBack,
     free,
     resign,
+    offered,
+    acceptDraw,
+    declineDraw,
     offering,
     offerDraw: () => canOffer && setOffering(true),
     canOffer,

@@ -80,6 +80,13 @@ export function useChat(live: LiveGame): Message[] {
     speak(moment, 350 + Math.random() * 600);
   }, [moves, on, startFen, color, speak]);
 
+  const offered = live.botOffer?.open && live.botOffer.at === moves.length ? moves.length : null;
+  useEffect(() => {
+    if (!on || offered === null) return;
+    lastSpoke.current = offered;
+    speak("offers", 0);
+  }, [on, offered, speak]);
+
   // Long think on your side: the bot gets restless, once.
   useEffect(() => {
     const myTurn = (moves.length % 2 === 0) === (color === "w");

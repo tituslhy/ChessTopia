@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Board } from "../components/Board";
 import { BotFace } from "../components/BotFace";
-import { ChatToggle, Helpers } from "../components/Helpers";
+import { ChatToggle, Helpers, OffersToggle } from "../components/Helpers";
 import { Chips, Dialog, Toggle, Icon, signed } from "../components/ui";
 import {
   BOTS,
@@ -309,6 +309,7 @@ function Settings({
           }
         />
         <ChatToggle />
+        <OffersToggle />
       </div>
       <button className="primary" onClick={onClose}>
         Done

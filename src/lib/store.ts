@@ -71,6 +71,8 @@ export interface LiveGame extends GameSetup {
   playOn?: boolean;
   /** How many moves had been played when the bot last turned down a draw. */
   drawRefused?: number;
+  /** The bot's latest draw offer: after how many moves, which one it was, and whether it still stands. */
+  botOffer?: { at: number; count: number; open: boolean };
 }
 
 /** A position to come back to, on a widening schedule. */
@@ -88,6 +90,8 @@ export interface RetryCard {
 export interface Settings {
   sound: boolean;
   chat: boolean;
+  /** Bots may offer a draw. */
+  drawOffers: boolean;
   coordinates: boolean;
   legalDots: boolean;
   animate: boolean;
@@ -208,6 +212,7 @@ export function initialState(start = 1000, rd = 350): State {
     settings: {
       sound: true,
       chat: true,
+      drawOffers: true,
       coordinates: true,
       legalDots: true,
       animate: true,
