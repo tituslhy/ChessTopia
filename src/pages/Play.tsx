@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Board } from "../components/Board";
 import { BotFace } from "../components/BotFace";
 import { ChatToggle, Helpers } from "../components/Helpers";
@@ -97,6 +97,16 @@ function BotPicker({
 }) {
   const [filter, setFilter] = useState<Filter>("all");
   const list = useRef<HTMLDivElement>(null);
+  // Start at the chosen bot, or at the top if the filter hides it.
+  useLayoutEffect(() => {
+    const box = list.current!;
+    const chosen = box.querySelector('.bot[aria-pressed="true"]');
+    box.scrollTop = 0;
+    if (!chosen) return;
+    const at = chosen.getBoundingClientRect();
+    const view = box.getBoundingClientRect();
+    box.scrollTop = at.top - view.top - (view.height - at.height) / 2;
+  }, [filter]);
   const tiers = (Object.keys(TIERS) as Tier[])
     .map((tier) => ({
       tier,
@@ -110,10 +120,7 @@ function BotPicker({
       <Chips<Filter>
         label="Playing style"
         value={filter}
-        onChange={(id) => {
-          setFilter(id);
-          list.current?.scrollTo(0, 0);
-        }}
+        onChange={setFilter}
         options={[
           { id: "all", name: "Everyone" },
           ...(Object.keys(TEMPERAMENTS) as Temperament[]).map((id) => ({
