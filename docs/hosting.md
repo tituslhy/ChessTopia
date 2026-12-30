@@ -7,11 +7,20 @@
 
 ## Steps
 
-1. Get the branch with the login online first: merge it into `main`, or set the project's Production Branch to it **before** the first production deployment. Vercel publishes `main` by default, and a branch without `proxy.ts` has no login at all. Leave Vercel's Deployment Protection for previews on for the same reason.
-2. Create a Vercel project from this repository. The settings come from `vercel.json`. In Settings, Environment Variables, add `SITE_PASSWORD`, marked sensitive.
+Only the branch `chesstopia-merged` has the login. `main` doesn't have to change, but it must never be the one that goes online, and importing the repository on Vercel's "New Project" page publishes `main` straight away. So start with an empty project, and connect GitHub last.
+
+1. Create an empty project, which publishes nothing: `vercel project add chesstopia`.
+2. In its settings:
+   - Environment Variables: add `SITE_PASSWORD`, marked sensitive.
+   - Build and Deployment, Ignored Build Step: **Only build production**. No other branch gets a page of its own.
+   - Deployment Protection: check that Vercel Authentication is on with Standard Protection, the default. Anything but the real address then needs your Vercel account.
 3. Storage: create a **private** Blob store and connect it to the project. Without one, the app works but doesn't sync.
 4. Firewall: add a rate limit for the path `/login`, 10 requests per minute per IP. The app slows down guessing too, but each server copy counts for itself.
-5. Deploy, and check in a private window that `/`, `/sw.js` and `/api/sync` give nothing away.
+5. Go online:
+   - Settings, Git: connect the repository.
+   - Settings, Environments, Production, Branch Tracking: change `main` to `chesstopia-merged`. Do this **before** anything is pushed.
+   - Push `chesstopia-merged` to GitHub. That's the first deployment, and every later push to it updates the app.
+   - In a private window, check that `/`, `/sw.js` and `/api/sync` give nothing away. Under Deployments there should be only this one.
 6. In the app you've been using: Style, Save a backup, and keep that file. Online: sign in and, on the first page, choose "Start fresh at 1500 with only its mistake puzzles" and pick the file. Or choose "restore everything" to carry on with the old games and ratings. Other devices only need to sign in.
 7. Play one more game and check that it shows up on the second device. The first save only creates the file. The second one tests that it can be updated.
 
@@ -19,7 +28,7 @@ From then on, play at the online address on the laptop too. The copy on `localho
 
 ## Cost
 
-Within Vercel's free Hobby plan: 1 GB of storage and 2,000 writes a month. While you play, the app writes at most once every 4 minutes, plus once when you leave it. That's 15 an hour, or about 4 hours a day before the limit comes close. Going over it locks the store for 30 days. Syncing stops for that time, and everything stays saved on each device.
+Within Vercel's free Hobby plan: 1 GB of storage and 2,000 writes a month. While you play, the app writes at most once every 10 minutes, plus once when you leave it with something new. Four hours of play a day come to about 750 writes a month, plus those. Going over it locks the store for 30 days. Syncing stops for that time, and everything stays saved on each device.
 
 ## Trying it on this computer
 

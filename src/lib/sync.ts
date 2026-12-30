@@ -25,8 +25,8 @@ const URL = "/api/sync";
  * while playing. Vercel's free plan allows 2,000 writes a month, and going over
  * locks the store for 30 days. Leaving the app sends what's waiting straight away.
  */
-const CALM = 12_000;
-const APART = 240_000;
+const CALM = 45_000;
+const APART = 600_000;
 
 const squeeze = (text: string) =>
   new Response(new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer();
