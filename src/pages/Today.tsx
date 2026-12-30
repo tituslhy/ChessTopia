@@ -7,10 +7,10 @@ import {
   PuzzleTimer,
   sideToMove,
 } from "../components/PuzzleBoard";
-import { Delta } from "../components/ui";
+import { Delta, Icon } from "../components/ui";
 import { BOTS, botById, nearestBot, TEMPERAMENTS } from "../lib/bots";
 import { dailyPuzzle, THEME_LABELS } from "../lib/puzzles";
-import { freshStart, PICKED_RD, recordPuzzle, type PuzzleLike } from "../lib/results";
+import { FRESH_RD, freshStart, PICKED_RD, recordPuzzle, type PuzzleLike } from "../lib/results";
 import { go } from "../lib/router";
 import { restoreSave } from "../lib/sync";
 import {
@@ -24,10 +24,11 @@ import {
 } from "../lib/store";
 import { dayKey, POOL_NAMES, tcLabel } from "../lib/time";
 
-const LEVELS = [
+const LEVELS: { name: string; note: string; r: number; rd?: number }[] = [
   { name: "Just started", note: "I know how the pieces move", r: 600 },
   { name: "Casual", note: "I play now and then", r: 1000 },
   { name: "Club player", note: "I know some openings and tactics", r: 1400 },
+  { name: "Start at 1500", note: "A clean slate in the middle", r: 1500, rd: FRESH_RD },
   { name: "Strong", note: "I win most games I play", r: 1800 },
 ];
 
@@ -52,7 +53,7 @@ function Welcome() {
               setState((s) => ({
                 ...s,
                 welcomed: true,
-                ratings: initialState(l.r, PICKED_RD).ratings,
+                ratings: initialState(l.r, l.rd ?? PICKED_RD).ratings,
                 lastSetup: { ...s.lastSetup, botId: nearestBot(l.r).id },
               }));
             }}
@@ -63,16 +64,26 @@ function Welcome() {
           </button>
         ))}
       </div>
-      <p>
-        Played before and saved a backup?{" "}
-        <button className="link" onClick={() => file.current?.click()}>
-          Start fresh at 1500 with only its mistake puzzles
-        </button>{" "}
-        or{" "}
-        <button className="link" onClick={() => go("style")}>
-          restore everything
+      <h2>Played somewhere else before?</h2>
+      <div className="levels">
+        <button onClick={() => file.current?.click()}>
+          <strong>Start at 1500 and bring your mistake puzzles</strong>
+          <span>Asks for your backup file. Your old games and ratings stay behind.</span>
+          <em>
+            <Icon name="next" />
+          </em>
         </button>
-        .
+        <button onClick={() => go("style")}>
+          <strong>Bring everything</strong>
+          <span>Asks for your backup file, under Style.</span>
+          <em>
+            <Icon name="next" />
+          </em>
+        </button>
+      </div>
+      <p>
+        To get the file, open the ChessTopia you played on before, go to Style and press Save a
+        backup. You can also add the mistake puzzles later, under Style.
       </p>
       <input
         ref={file}

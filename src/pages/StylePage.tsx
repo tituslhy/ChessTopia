@@ -2,6 +2,7 @@ import { useRef, useState, useSyncExternalStore } from "react";
 import { Board, boardStyle } from "../components/Board";
 import { Piece } from "../components/Piece";
 import { Chips, Icon, Toggle } from "../components/ui";
+import { bringMistakes } from "../lib/results";
 import { getState, readSave, setState, useStore, type Settings } from "../lib/store";
 import { restoreSave, syncNow, syncPhase, watchSync } from "../lib/sync";
 import {
@@ -209,6 +210,7 @@ function SettingsPanel({ settings }: { settings: Settings }) {
 
 function Backup() {
   const file = useRef<HTMLInputElement>(null);
+  const mistakes = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState("");
   const save = () => {
     const { sync: _, ...mine } = getState();
@@ -225,6 +227,18 @@ function Backup() {
     restoreSave(next);
     setMessage("Restored.");
   };
+  const bring = async (f: File) => {
+    const old = readSave(await f.text());
+    if (!old) return setMessage("That file isn't a ChessTopia backup. Nothing was changed.");
+    const before = getState().puzzles.retry.length;
+    setState((s) => bringMistakes(s, old));
+    const n = getState().puzzles.retry.length - before;
+    setMessage(
+      n > 0
+        ? `Added ${n} mistake ${n === 1 ? "puzzle" : "puzzles"}. Your ratings and games are as they were.`
+        : "There's nothing new to practise in that file. Nothing was changed.",
+    );
+  };
   return (
     <section className="panel">
       <h2>Your data</h2>
@@ -236,7 +250,21 @@ function Backup() {
         <button className="quiet" onClick={() => file.current?.click()}>
           Restore a backup
         </button>
+        <button className="quiet" onClick={() => mistakes.current?.click()}>
+          Add mistake puzzles from a backup
+        </button>
       </div>
+      <input
+        ref={mistakes}
+        type="file"
+        accept="application/json,.json"
+        hidden
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = "";
+          if (f) void bring(f);
+        }}
+      />
       <input
         ref={file}
         type="file"

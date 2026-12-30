@@ -156,7 +156,7 @@ export function setLevels(s: State, keys: RatingKey[], level: number, now = Date
 }
 
 /** Low enough for an even win or loss to move about 30 points, high enough to climb quickly. */
-const FRESH_RD = 110;
+export const FRESH_RD = 110;
 
 /**
  * Every rating at 1500, with no games or statistics. From an old save come only the
@@ -316,6 +316,13 @@ export function addCards(s: State, cards: RetryCard[]): State {
   const at = Date.now();
   const fresh = cards.filter((c) => !have.has(c.id)).map((c) => ({ ...c, at }));
   return { ...s, puzzles: { ...s.puzzles, retry: [...s.puzzles.retry, ...fresh].slice(-500) } };
+}
+
+/** The puzzles to practise from an old save, and nothing else of it. */
+export function bringMistakes(s: State, old: State, at = Date.now()): State {
+  const have = new Set(s.puzzles.retry.map((c) => c.id));
+  const more = old.puzzles.retry.filter((c) => !have.has(c.id)).map((c) => ({ ...c, at }));
+  return { ...s, puzzles: { ...s.puzzles, retry: [...more, ...s.puzzles.retry].slice(-500) } };
 }
 
 export function removeCard(s: State, id: string): State {

@@ -9,7 +9,7 @@ import { gradesOf, noteOf, positions, type Grade } from "./review";
 import { AGREED, currentRating, finishGame, flagVerdict, verdict } from "./results";
 import { play, playMove } from "./sound";
 import { getState, NO_HELP, ratingKey, setState, useStore, type LiveGame } from "./store";
-import { botThinkMs, lowMs } from "./time";
+import { botThinkMs, lowMs, mostMs } from "./time";
 import { useInsights, useThreat } from "./useInsights";
 
 /** Seconds to find your place again after a reload. */
@@ -204,7 +204,8 @@ export function useGame(live: LiveGame, viewed: string) {
     const abort = new AbortController();
     const started = Date.now();
     let timer = 0;
-    const budget = live.tc ? live.clocks[turn] / 30 + live.tc.inc * 600 : 5000;
+    const left = live.clocks[turn];
+    const budget = live.tc ? Math.min(mostMs(left), left / 30 + live.tc.inc * 600) : 5000;
     // Nobody resigns to an opponent who may well run out of time first.
     const low = live.tc !== null && live.clocks[color] <= lowMs(live.tc);
     const mayFlag = low && (!live.tc?.inc || live.clocks[color] < 3000);

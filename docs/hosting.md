@@ -20,7 +20,7 @@ The site is built from `main`. Importing the repository on Vercel's "New Project
    - Settings, Git: connect the repository. Leave `main` as the production branch. Connecting publishes nothing by itself.
    - Merge into `main`. That's the first deployment, and every later merge updates the app. If `main` was already merged before you connected, start the first one yourself: Deployments, Create Deployment, `main`.
    - In a private window, check that `/`, `/sw.js` and `/api/sync` give nothing away. Under Deployments there should be only this one.
-6. In the app you've been using: Style, Save a backup, and keep that file. Online: sign in and, on the first page, choose "Start fresh at 1500 with only its mistake puzzles" and pick the file. Or choose "restore everything" to carry on with the old games and ratings. Other devices only need to sign in.
+6. In the app you've been using: Style, Save a backup, and keep that file. Online: sign in and, on the first page, choose "Start at 1500 and bring your mistake puzzles" and pick the file. Or choose "Bring everything" to carry on with the old games and ratings. The mistake puzzles can also be added later, under Style. Other devices only need to sign in.
 7. Play one more game and check that it shows up on the second device. The first save only creates the file. The second one tests that it can be updated.
 
 From then on, play at the online address on the laptop too. The copy on `localhost:5173` never syncs.

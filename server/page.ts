@@ -14,22 +14,22 @@ const NAMES: Record<Face, string> = {
 };
 const HELLO: [Face, string][] = [
   ["gus", "Eh, you again. Password first, kopi later."],
-  ["gus", "Wah, finally. I order kopi for you already."],
-  ["mabel", "There you are, love. I've kept your chair warm."],
-  ["mabel", "Come in, come in. Mind the cat."],
-  ["raja", "Boots on! We kick off when you're through that door."],
-  ["raja", "Warm-up's over, champ. Password, then the pitch."],
+  ["gus", "Wah, finally. Board set up already, kopi also coming."],
+  ["mabel", "Oh good, you're here. I dropped a stitch and a rook."],
+  ["mabel", "Mind the cat. She's sitting on my queenside."],
+  ["raja", "Boots on! Knights on the wings, king in goal."],
+  ["raja", "Warm-up's over, champ. Password, then kick-off."],
   ["olive", "I have an essay due. So yes, one more game."],
-  ["olive", "Let me guess. You're here to procrastinate too."],
-  ["greta", "I've got forty keys here, and none of them are yours."],
-  ["greta", "Wipe your feet. Then the password."],
+  ["olive", "I came here to study. The Sicilian counts."],
+  ["greta", "Forty keys, thirty-two pieces. I count them all every night."],
+  ["greta", "Wipe your feet. I've just polished the dark squares."],
 ];
 const WRONG: [Face, string][] = [
   ["gus", "Aiyo, wrong lah. Slowly type."],
-  ["mabel", "Not quite, love. I forget mine all the time."],
+  ["mabel", "Not quite. I'd blame the cat."],
   ["raja", "Off the post! Go again."],
   ["olive", "Wrong. I've had exams like that."],
-  ["greta", "That key doesn't fit."],
+  ["greta", "Wrong key. Check the label and try again."],
 ];
 
 const STYLE = `
@@ -121,7 +121,7 @@ ${form ? `<p class="says"><b>${NAMES[face]}</b>${line}</p>` : ""}
 <main>
 <div class="inner">
 <div class="title"><img class="logo" src="/icon.svg" alt=""><h1>ChessTopia</h1></div>
-<p${form ? ' class="sub"' : ""}>${form ? "Your board is set up. Come and play." : "Closed for now."}</p>
+<p${form ? ' class="sub"' : ""}>${form ? "Your board is set up, and it’s your move." : "Closed for now."}</p>
 ${message && `<p class="bad" role="alert">${message}</p>`}
 ${
   form

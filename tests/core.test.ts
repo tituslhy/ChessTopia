@@ -148,6 +148,13 @@ describe("time", () => {
     for (const ms of [200, 3000, 60_000]) {
       expect(botThinkMs({ min: 1, inc: 0 }, ms, 0, 1)).toBeLessThan(Math.max(121, ms));
     }
+    // With a second back every move, even a bot that's unsure of every one of them survives.
+    let left = 30_000;
+    for (let move = 0; move < 200; move++) {
+      left -= botThinkMs({ min: 0.5, inc: 1 }, left, 0, 1);
+      expect(left).toBeGreaterThan(500);
+      left += 1000;
+    }
   });
 });
 
@@ -796,6 +803,9 @@ describe("clocks and options", () => {
   it("keeps very fast games in a rating of their own", () => {
     expect(poolFor({ min: 0.25, inc: 0 })).toBe("hyperbullet");
     expect(poolFor({ min: 0.5, inc: 0 })).toBe("hyperbullet");
+    expect(poolFor({ min: 0.5, inc: 1 })).toBe("hyperbullet");
+    expect(poolFor({ min: 1, inc: 1 })).toBe("bullet");
+    expect(tcLabel({ min: 0.5, inc: 1 })).toBe("30 sec + 1");
     expect(poolFor({ min: 1, inc: 0 })).toBe("bullet");
     expect(tcLabel({ min: 0.5, inc: 0 })).toBe("30 sec");
     expect(tcLabel(null)).toBe("No timer");
