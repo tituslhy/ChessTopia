@@ -180,7 +180,7 @@ export function Today() {
           </p>
           {due > 0 && (
             <button className="quiet" onClick={() => go("puzzles/retry")}>
-              Revisit {due} you missed
+              Practise {due} {due === 1 ? "mistake" : "mistakes"}
             </button>
           )}
         </section>

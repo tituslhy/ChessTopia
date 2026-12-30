@@ -1,11 +1,9 @@
 import { newGame, squaresOf } from "../lib/rules";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { EngineLines, EvalBar } from "../components/Analysis";
 import { Board, type Arrow } from "../components/Board";
 import { Chips, Icon, Toggle } from "../components/ui";
 import { botById } from "../lib/bots";
-import { isAbort } from "../lib/engine";
-import { engineFor, resetEngine } from "../lib/engines";
 import { addCards } from "../lib/results";
 import {
   accuracy,
@@ -15,7 +13,6 @@ import {
   gradesOf,
   mistakesToCards,
   positions,
-  reviewGame,
   scoreText,
   type Grade,
 } from "../lib/review";
@@ -24,6 +21,7 @@ import { GRADE_NAMES, GradeIcon } from "../components/Grade";
 import { openingOf, useOpenings } from "../lib/openings";
 import { go } from "../lib/router";
 import { ratingKey, setState, useStore, type GameRecord, type MoveNote } from "../lib/store";
+import { useReviewJob } from "../lib/reviewJobs";
 import { winChance } from "../lib/uci";
 import { useArrowKeys } from "../lib/useLookBack";
 import { useInsights } from "../lib/useInsights";
@@ -59,10 +57,7 @@ export function Review({ id }: { id: string }) {
 function ReviewGame({ game }: { game: GameRecord }) {
   const [ply, setPly] = useState(game.moves.length);
   const [tab, setTab] = useState<"overview" | "moves">("overview");
-  const [progress, setProgress] = useState(0);
-  const [failed, setFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  const [saved, setSaved] = useState(false);
+  const { progress, failed, retry } = useReviewJob(game);
   const rating = useStore((s) => s.ratings.puzzle.r);
   const have = useStore((s) => s.puzzles.retry);
   const fens = useMemo(() => positions(game), [game]);
@@ -71,26 +66,6 @@ function ReviewGame({ game }: { game: GameRecord }) {
   const openings = useOpenings(!game.shuffle);
   const opening = useMemo(() => openings && openingOf(openings, fens), [openings, fens]);
   const bot = botById(game.botId);
-
-  useEffect(() => {
-    if (notes || !game.moves.length) return;
-    const abort = new AbortController();
-    const search = (fen: string, go: string, multipv: number) =>
-      engineFor("analysis").search(fen, go, { multipv, signal: abort.signal });
-    reviewGame(search, game, (a, b) => setProgress(a / b))
-      .then((review) =>
-        setState((s) => ({
-          ...s,
-          games: s.games.map((g) => (g.id === game.id ? { ...g, review } : g)),
-        })),
-      )
-      .catch((e) => {
-        if (isAbort(e)) return;
-        resetEngine("analysis");
-        setFailed(true);
-      });
-    return () => abort.abort();
-  }, [game.id, notes === undefined, attempt]);
 
   /** Going to a move is a wish to look at it, so show what there is to say. */
   const visit = (n: number) => {
@@ -111,8 +86,9 @@ function ReviewGame({ game }: { game: GameRecord }) {
   };
   const nextSlip = nextWhere((g, i) => i % 2 === mySide && SLIPS.has(g));
   const cards = notes ? mistakesToCards(game, notes, rating) : [];
-  const allSaved =
-    saved || (cards.length > 0 && cards.every((c) => have.some((h) => h.id === c.id)));
+  const kept = cards.filter((c) => have.some((h) => h.id === c.id)).length;
+  // Once the best of them are saved, the rest and any you removed are your call.
+  const offer = kept === 0 && !game.practice;
   const note = notes?.[ply - 1];
   const linesOn = useStore((s) => s.settings.engineLines);
   const ended = ply === game.moves.length && newGame(fens[ply]).isGameOver();
@@ -194,7 +170,7 @@ function ReviewGame({ game }: { game: GameRecord }) {
         {failed && (
           <div className="note bad" role="alert">
             <p>The engine stopped before it finished.</p>
-            <button className="quiet" onClick={() => (setFailed(false), setAttempt(attempt + 1))}>
+            <button className="quiet" onClick={retry}>
               Try again
             </button>
           </div>
@@ -224,20 +200,19 @@ function ReviewGame({ game }: { game: GameRecord }) {
                 <div role="status">
                   <Icon name="puzzles" />
                   <strong>
-                    {allSaved
-                      ? `${cards.length} saved in Puzzles · Missed`
-                      : `${cards.length} ${cards.length === 1 ? "mistake" : "mistakes"} to practise`}
+                    {offer
+                      ? `${cards.length} ${cards.length === 1 ? "mistake" : "mistakes"} to practise`
+                      : kept
+                        ? `${kept} saved to practise`
+                        : "Your puzzles from this game are done"}
                   </strong>
                 </div>
-                {allSaved ? (
+                {!offer ? (
                   <button className="quiet" onClick={() => go("puzzles/retry")}>
-                    Open missed puzzles <Icon name="next" />
+                    Practise your mistakes <Icon name="next" />
                   </button>
                 ) : (
-                  <button
-                    className="primary"
-                    onClick={() => (setState((s) => addCards(s, cards)), setSaved(true))}
-                  >
+                  <button className="primary" onClick={() => setState((s) => addCards(s, cards))}>
                     {cards.length === 1 ? "Save as a puzzle" : "Save as puzzles"}
                   </button>
                 )}
@@ -265,7 +240,7 @@ function ReviewGame({ game }: { game: GameRecord }) {
         )}
         {notes && nextSlip !== null && (
           <button
-            className={cards.length && !allSaved ? "quiet" : "primary"}
+            className={cards.length && offer ? "quiet" : "primary"}
             onClick={() => visit(nextSlip)}
           >
             {tab === "overview"

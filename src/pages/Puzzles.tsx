@@ -8,7 +8,7 @@ import {
 } from "../components/PuzzleBoard";
 import { Chips, Delta, Icon, Toggle } from "../components/ui";
 import { loadBand, loadIndex, pickPuzzle, THEME_GROUPS, THEME_LABELS } from "../lib/puzzles";
-import { recordPuzzle, reviewCard, type PuzzleLike } from "../lib/results";
+import { recordPuzzle, removeCard, reviewCard, type PuzzleLike } from "../lib/results";
 import { go } from "../lib/router";
 import { play } from "../lib/sound";
 import { getState, setState, useStore, type RetryCard } from "../lib/store";
@@ -19,7 +19,7 @@ const MODES: { id: Mode; name: string }[] = [
   { id: "climb", name: "Endless" },
   { id: "themes", name: "Themes" },
   { id: "rush", name: "Rush" },
-  { id: "retry", name: "Missed" },
+  { id: "retry", name: "Mistakes" },
 ];
 
 const themeText = (p: PuzzleLike) =>
@@ -54,7 +54,7 @@ function Modes({ mode }: { mode: Mode }) {
           name:
             m.id === "retry" && due ? (
               <>
-                Missed <b className="badge">{due}</b>
+                Mistakes <b className="badge">{due}</b>
               </>
             ) : (
               m.name
@@ -457,28 +457,86 @@ function Rush() {
   );
 }
 
-function Retry() {
+type Pile = RetryCard["source"];
+
+/** Your own mistakes first; puzzles you got wrong are the other pile. */
+function Piles({ pile, onPick }: { pile: Pile; onPick: (p: Pile) => void }) {
   const cards = useStore((s) => s.puzzles.retry);
+  const name = (id: Pile, label: string) => {
+    const due = cards.filter((c) => c.source === id && c.due <= Date.now()).length;
+    return { id, name: due ? `${label} (${due})` : label };
+  };
+  return (
+    <Chips<Pile>
+      label="Which mistakes"
+      value={pile}
+      onChange={onPick}
+      options={[name("game", "Your games"), name("puzzle", "Missed puzzles")]}
+    />
+  );
+}
+
+function SaveMistakes() {
+  const on = useStore((s) => s.settings.saveMistakes);
+  return (
+    <Toggle
+      label="Make puzzles from my games"
+      hint="Up to three clear mistakes after every game"
+      on={on}
+      onChange={(saveMistakes) =>
+        setState((s) => ({ ...s, settings: { ...s.settings, saveMistakes } }))
+      }
+    />
+  );
+}
+
+function Retry() {
+  const [pile, setPile] = useState<Pile>(() => {
+    const due = getState().puzzles.retry.filter((c) => c.due <= Date.now());
+    return due.length && due.every((c) => c.source === "puzzle") ? "puzzle" : "game";
+  });
+  return <PileOf key={pile} pile={pile} onPick={setPile} />;
+}
+
+function PileOf({ pile, onPick }: { pile: Pile; onPick: (p: Pile) => void }) {
+  const all = useStore((s) => s.puzzles.retry);
+  const cards = all.filter((c) => c.source === pile);
   const [current, setCurrent] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   const due = cards.filter((c) => c.due <= Date.now()).sort((a, b) => a.due - b.due);
-  const [card, setCard] = useState<RetryCard | null>(due[0] ?? null);
+  const [picked, setCard] = useState<RetryCard | null>(due[0] ?? null);
+  // Puzzles from a game that has only just finished turn up while this page is open.
+  if (!picked && due[0]) setCard(due[0]);
+  const card = picked;
+  const next = () => {
+    setDone(false);
+    setCurrent(card?.id ?? null);
+    setCard(due.find((c) => c.id !== card?.id) ?? null);
+  };
 
   if (!card) {
-    const next = cards.reduce<number | null>((m, c) => Math.min(m ?? Infinity, c.due), null);
+    const soonest = cards.reduce<number | null>((m, c) => Math.min(m ?? Infinity, c.due), null);
     return (
       <ModePage mode="retry">
         <section className="panel rush-intro">
+          <Piles pile={pile} onPick={onPick} />
           <Icon name="undo" />
-          <h1>{cards.length ? "All caught up" : "Nothing missed yet"}</h1>
+          <h1>
+            {cards.length
+              ? "All caught up"
+              : pile === "game"
+                ? "No mistakes yet"
+                : "Nothing missed yet"}
+          </h1>
           <p>
-            {next
-              ? `The next one comes back on ${new Date(next).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}.`
-              : "Missed puzzles and mistakes you save in Review appear here. They come back after 1, 3, 7 and 21 days until they stick."}
+            {soonest
+              ? `The next one comes back on ${new Date(soonest).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}.`
+              : `${pile === "game" ? "Play a game, and your clearest mistakes become puzzles here." : "Puzzles you get wrong appear here."} They come back after 1, 3, 7 and 21 days until they stick.`}
           </p>
           <button className="primary" onClick={() => go("puzzles")}>
             Solve new ones
           </button>
+          {pile === "game" && <SaveMistakes />}
         </section>
       </ModePage>
     );
@@ -510,8 +568,9 @@ function Retry() {
           <>
             <div className="training-title">
               <Icon name="undo" />
-              Missed puzzles
+              Practise your mistakes
             </div>
+            <Piles pile={pile} onPick={onPick} />
             <div className="prompt" role="status">
               <h1>
                 {p.finished
@@ -532,20 +591,23 @@ function Retry() {
             </div>
             <div className="answers">
               {p.finished && done ? (
-                <button
-                  className="primary"
-                  onClick={() => {
-                    setDone(false);
-                    setCurrent(card.id);
-                    setCard(due.find((c) => c.id !== card.id) ?? null);
-                  }}
-                >
+                <button className="primary" onClick={next}>
                   {due.length ? "Next" : "Finish"}
                 </button>
               ) : (
                 <PuzzleHelp p={p} />
               )}
             </div>
+            <button
+              className="quiet"
+              onClick={() => {
+                setState((s) => removeCard(s, card.id));
+                next();
+              }}
+            >
+              Remove this puzzle
+            </button>
+            {pile === "game" && <SaveMistakes />}
             {p.finished && themeText(card) && <p className="fine">{themeText(card)}</p>}
           </>
         )}

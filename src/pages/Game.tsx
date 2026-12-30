@@ -28,6 +28,7 @@ import { lineFor } from "../lib/banter";
 import { useLookBack } from "../lib/useLookBack";
 import { useChat } from "../lib/useChat";
 import { useGame } from "../lib/useGame";
+import { useReviewJob } from "../lib/reviewJobs";
 import { useInsights } from "../lib/useInsights";
 import type { Score } from "../lib/uci";
 import { startGame } from "./Play";
@@ -548,6 +549,36 @@ function finalScore(fen: string): Score | null {
 const SAYS = { win: "lost", loss: "won", draw: "drew" } as const;
 const HEADLINE = { win: "You won", loss: "You lost", draw: "Drawn" };
 /** Laid out just like the game it follows, so the board stays exactly where it was. */
+/** What became of the game's mistakes. */
+function Practice({ game }: { game: GameRecord }) {
+  const { practice } = game;
+  const { progress } = useReviewJob(practice === "due" ? game : undefined);
+  if (practice === undefined)
+    return game.moves.length ? (
+      <p className="fine">Review the game to turn your mistakes into puzzles.</p>
+    ) : null;
+  if (practice === 0) return <p className="fine">No clear puzzles in this game.</p>;
+  return (
+    <section className="save-puzzles">
+      <div role="status">
+        <Icon name="puzzles" />
+        <strong>
+          {practice === "due"
+            ? "Looking for puzzles in this game"
+            : `${practice} new ${practice === 1 ? "puzzle" : "puzzles"} from this game`}
+        </strong>
+      </div>
+      {practice === "due" ? (
+        <progress value={progress} max={1} aria-label="Looking for puzzles" />
+      ) : (
+        <button className="quiet" onClick={() => go("puzzles/retry")}>
+          Fix {practice === 1 ? "it" : "them"} now <Icon name="next" />
+        </button>
+      )}
+    </section>
+  );
+}
+
 export function GameOver({
   game,
   spin,
@@ -607,7 +638,7 @@ export function GameOver({
         <button className="primary big" onClick={() => go(`review/${game.id}`)}>
           <Icon name="review" /> Review game
         </button>
-        <p className="fine">Turn your mistakes into practice puzzles during review.</p>
+        <Practice game={game} />
         {chat && line && (
           <div className="farewell">
             <BotFace bot={bot} size={64} />

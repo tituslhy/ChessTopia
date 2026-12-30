@@ -1,6 +1,9 @@
 import { Component, useEffect, type ReactNode } from "react";
 import { PieceDefs } from "./components/Piece";
 import { Icon } from "./components/ui";
+import { fileReview } from "./lib/results";
+import { finishedReview } from "./lib/review";
+import { useReviewJob } from "./lib/reviewJobs";
 import { useRoute } from "./lib/router";
 import { didSaveFail, setState, useStore } from "./lib/store";
 import { applyRoom, useScheme } from "./lib/themes";
@@ -70,6 +73,23 @@ function ModeSwitch() {
   );
 }
 
+/** Goes through finished games in the background, whichever page you're on. */
+function MistakeFinder() {
+  const due = useStore((s) => s.games.find((g) => g.practice === "due"));
+  const { failed } = useReviewJob(due);
+  const review = due && finishedReview(due);
+  useEffect(() => {
+    if (review) setState((s) => fileReview(s, due, review));
+    // Give up on this game, or a broken engine would be tried forever. Its review page still can.
+    else if (due && failed)
+      setState((s) => ({
+        ...s,
+        games: s.games.map((g) => (g.id === due.id ? { ...g, practice: undefined } : g)),
+      }));
+  }, [due, review, failed]);
+  return null;
+}
+
 export function App() {
   const [page = "today", ...rest] = useRoute();
   const room = useStore((s) => s.style.room);
@@ -80,6 +100,7 @@ export function App() {
   return (
     <>
       <PieceDefs />
+      <MistakeFinder />
       <header className="topbar">
         <div className="bar">
           <a className="brand" href="#/today">

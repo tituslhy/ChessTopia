@@ -3,10 +3,12 @@ import { Chess } from "chess.js";
 import { botById } from "./bots";
 import { afterBreak, MIN_RATING, newRating, updateRating } from "./rating";
 import { dayKey } from "./time";
+import { pickMistakes } from "./review";
 import {
   ratingKey,
   type GameRecord,
   type LiveGame,
+  type MoveNote,
   type RatingKey,
   type RetryCard,
   type State,
@@ -81,6 +83,7 @@ export function finishGame(
     reason,
     botRating: bot.rating,
     clocks: live.clocks,
+    ...(s.settings.saveMistakes && live.moves.length > 0 && { practice: "due" as const }),
   };
   let next = s;
   if (live.rated) {
@@ -122,6 +125,9 @@ export const canResume = (g: GameRecord) =>
   !g.rated && g.assists.takebacks && g.clocks !== undefined && !g.reason.startsWith("Time");
 
 /** Un-end a practice game: your last move comes back, and the bot's answer with it. */
+const isFrom = (c: RetryCard, gameId: string) =>
+  c.source === "game" && c.id.slice(0, c.id.lastIndexOf("-")) === gameId;
+
 export function resumeGame(s: State, g: GameRecord): State {
   const myTurn = (g.moves.length % 2 === 0) === (g.color === "w");
   const drop = g.reason === "You resigned" ? 0 : myTurn ? 2 : 1;
@@ -132,7 +138,14 @@ export function resumeGame(s: State, g: GameRecord): State {
     at: Date.now(),
     clocks: g.clocks!,
   };
-  return { ...s, live, games: s.games.filter((x) => x.id !== id) };
+  // The game isn't over after all, so its mistakes aren't settled yet either.
+  const retry = s.puzzles.retry.filter((c) => !isFrom(c, id));
+  return {
+    ...s,
+    live,
+    games: s.games.filter((x) => x.id !== id),
+    puzzles: { ...s.puzzles, retry },
+  };
 }
 
 export interface PuzzleLike {
@@ -205,6 +218,21 @@ export function addCards(s: State, cards: RetryCard[]): State {
   const have = new Set(s.puzzles.retry.map((c) => c.id));
   const fresh = cards.filter((c) => !have.has(c.id));
   return { ...s, puzzles: { ...s.puzzles, retry: [...s.puzzles.retry, ...fresh].slice(-500) } };
+}
+
+export function removeCard(s: State, id: string): State {
+  const retry = s.puzzles.retry.filter((c) => c.id !== id);
+  return { ...s, puzzles: { ...s.puzzles, retry } };
+}
+
+/** File a finished review and, if the game is waiting for it, the puzzles that come out of it. */
+export function fileReview(s: State, game: GameRecord, review: MoveNote[]): State {
+  const now = s.games.find((g) => g.id === game.id);
+  // It may have been picked up again and played on while the engine was busy.
+  if (!now || now.moves.length !== game.moves.length) return s;
+  const cards = now.practice === "due" ? pickMistakes(now, review, s.ratings.puzzle.r) : [];
+  const done = { ...now, review, ...(now.practice === "due" && { practice: cards.length }) };
+  return addCards({ ...s, games: s.games.map((g) => (g === now ? done : g)) }, cards);
 }
 
 /** How a finished board ended, from the player's side. */

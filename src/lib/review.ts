@@ -220,11 +220,27 @@ export function mistakesToCards(game: GameRecord, notes: MoveNote[], rating: num
         rating: Math.round(rating),
         themes: [],
         source: "game" as const,
-        step: 0,
+        // Ready to try now. Solving it once brings it back tomorrow, not in three days.
+        step: -1,
         due: Date.now(),
       },
     ];
   });
+}
+
+/** A game leaves at most this many puzzles, so the pile stays small enough to do. */
+const PER_GAME = 3;
+/** Every other move has to be an inaccuracy at least, or the puzzle would have two right answers. */
+const CLEAR = 0.05;
+
+/** The worst mistakes that had one clearly best answer, in the order they happened. */
+export function pickMistakes(game: GameRecord, notes: MoveNote[], rating: number): RetryCard[] {
+  const ply = (c: RetryCard) => Number(c.id.slice(c.id.lastIndexOf("-") + 1));
+  return mistakesToCards(game, notes, rating)
+    .filter((c) => (notes[ply(c)].gap ?? 0) >= CLEAR)
+    .sort((a, b) => notes[ply(b)].drop - notes[ply(a)].drop)
+    .slice(0, PER_GAME)
+    .sort((a, b) => ply(a) - ply(b));
 }
 
 export const scoreText = (s: Score) => {

@@ -52,6 +52,8 @@ export interface GameRecord extends GameSetup {
   /** What was left at the end. Older rated games don't have it. */
   clocks?: LiveGame["clocks"];
   review?: MoveNote[];
+  /** Turning mistakes into puzzles: waiting to be done, or how many came out. Older games have neither. */
+  practice?: "due" | number;
 }
 
 export interface LiveGame extends GameSetup {
@@ -85,6 +87,8 @@ export interface Settings {
   animate: boolean;
   autoQueen: boolean;
   autoNext: boolean;
+  /** Turn the clearest mistakes of every game into puzzles. */
+  saveMistakes: boolean;
   engineLines: boolean;
   dailyGoal: number;
   /** Light or dark, for everything around the board. */
@@ -203,6 +207,7 @@ export function initialState(start = 1000, rd = 350): State {
       animate: true,
       autoQueen: false,
       autoNext: false,
+      saveMistakes: true,
       engineLines: true,
       dailyGoal: 10,
       mode: "dark",

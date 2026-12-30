@@ -10,9 +10,11 @@ import { afterBreak, newRating, stakes, updateRating, type Rating } from "../src
 import { paceFactor, targetMs } from "../src/lib/pace";
 import {
   canResume,
+  fileReview,
   finishGame,
   flagVerdict,
   recordPuzzle,
+  removeCard,
   resumeGame,
   reviewCard,
   setLevels,
@@ -307,6 +309,61 @@ describe("engine output and review", () => {
     expect(cards).toHaveLength(1);
     expect(cards[0].moves).toEqual(["g2g4", "e7e5"]);
     expect(accuracy(notes, 1)!).toBeLessThan(100);
+  });
+});
+
+describe("puzzles from my games", () => {
+  const moves = "e2e4 e7e5 g1f3 b8c6 f1c4 g8f6 f3g5 d7d5 e4d5 f6d5 g5f7 e8f7".split(" ");
+  const note = (drop: number, gap: number | null = 0.3) => ({
+    drop,
+    gap,
+    best: "a2a3",
+    score: { type: "cp" as const, value: 0 },
+  });
+  const flat = moves.map(() => note(0));
+  const notes = (at: Record<number, ReturnType<typeof note>>) => flat.map((n, i) => at[i] ?? n);
+  const over = (result: "win" | "loss", s = initialState()) =>
+    finishGame(s, live({ moves, color: "w" }), result, "Checkmate");
+
+  it("keeps the three worst with one clear answer, in order, and never the bot's", () => {
+    const s = over("win");
+    expect(s.games[0].practice).toBe("due");
+    const review = notes({
+      2: note(0.2),
+      3: note(0.9),
+      4: note(0.12),
+      6: note(0.5, 0.02),
+      8: note(0.3),
+      10: note(0.4),
+    });
+    const filed = fileReview(s, s.games[0], review);
+    expect(filed.puzzles.retry.map((c) => c.id)).toEqual(
+      [2, 8, 10].map((i) => `${s.games[0].id}-${i}`),
+    );
+    expect(filed.games[0].practice).toBe(3);
+    expect(filed.games[0].review).toHaveLength(moves.length);
+  });
+  it("brings a solved one back tomorrow, and never refiles one I removed", () => {
+    const s = over("loss");
+    const review = notes({ 4: note(0.4) });
+    const filed = fileReview(s, s.games[0], review);
+    const id = filed.puzzles.retry[0].id;
+    expect(filed.puzzles.retry[0].due).toBeLessThanOrEqual(Date.now());
+    expect(reviewCard(filed, id, true, 0).puzzles.retry[0].due).toBe(864e5);
+    const removed = removeCard(filed, id);
+    expect(fileReview(removed, removed.games[0], review).puzzles.retry).toEqual([]);
+  });
+  it("leaves games alone when switched off, and forgets a game that was played on", () => {
+    const off = initialState();
+    off.settings.saveMistakes = false;
+    const s = over("loss", off);
+    expect(s.games[0].practice).toBeUndefined();
+    expect(fileReview(s, s.games[0], notes({ 4: note(0.4) })).puzzles.retry).toEqual([]);
+    const on = over("loss");
+    const filed = fileReview(on, on.games[0], notes({ 4: note(0.4) }));
+    const back = resumeGame(filed, { ...filed.games[0], clocks: { w: 1, b: 1 } });
+    expect(back.puzzles.retry).toEqual([]);
+    expect(fileReview(back, on.games[0], flat)).toBe(back);
   });
 });
 
