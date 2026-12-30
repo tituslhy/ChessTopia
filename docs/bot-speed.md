@@ -37,4 +37,4 @@ How many had run out of time by move 40, for bots in 1,500 simulated games each 
 | 30 seconds   | 85%          | 62%, from 13 players | 28%         | 57%                  | 5%            | 15%                  |
 | 1+0          | 76%          | 80%                  | 19%         | 47%                  | 1%            | 10%                  |
 
-So the stronger bots are still a little steadier than people. With an increment, bots rarely run out of time.
+So the stronger bots are still a little steadier than people. At 30+1 and 1+1, bots rarely run out of time. In a long 2+1 game, Mabel still can.

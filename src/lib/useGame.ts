@@ -211,18 +211,22 @@ export function useGame(live: LiveGame, viewed: string) {
     const mayFlag = low && (!live.tc?.inc || live.clocks[color] < 3000);
     const resigns = !live.playOn && !mayFlag && botGivesUp(bot, startFen, moves, low, abort.signal);
     const answer = botMove(bot, startFen, moves, abort.signal, clamp(budget));
+    // Asked right away, so that it's ready by the time the move is.
+    const hurried =
+      live.tc && ["hyperbullet", "bullet"].includes(poolFor(live.tc)) ? live.tc : null;
+    const guess = hurried && botExpected(bot, startFen, moves).catch(() => 0.5);
     Promise.all([resigns, answer])
       .then(async ([resigned, { move, sure: clear }]) => {
         if (!move || abort.signal.aborted) return;
         setEngineError(false);
         const sure = resigned ? 0.3 : clear;
         let think = botThinkMs(live.tc, left, sure, Math.random());
-        if (live.tc && ["hyperbullet", "bullet"].includes(poolFor(live.tc))) {
-          const expected = await botExpected(bot, startFen, moves).catch(() => 0.5);
+        if (hurried) {
+          const expected = (await guess) ?? 0.5;
           if (abort.signal.aborted) return;
           const pace = (bot.pace ?? 1) * tempoOf(live.id);
           const who = { rating: bot.rating, pace, ply: moves.length };
-          think = hurriedMs(live.tc, left, sure, { ...who, shuffle: live.shuffle, expected });
+          think = hurriedMs(hurried, left, sure, { ...who, shuffle: live.shuffle, expected });
         }
         timer = window.setTimeout(
           () => (resigned ? endRef.current() : pushRef.current(move)),
