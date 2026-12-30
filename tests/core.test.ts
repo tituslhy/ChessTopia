@@ -534,6 +534,14 @@ describe("starting ratings over", () => {
 });
 
 describe("light and dark", () => {
+  it("shows an old save the Violet room once, and keeps its board and pieces", () => {
+    const { look: _, ...old } = initialState();
+    old.style = { board: "walnut", pieces: "neon", finish: "volt", room: "study" };
+    const seen = readSave(JSON.stringify(old))!;
+    expect(seen.style).toEqual({ ...old.style, room: "violet" });
+    const back = { ...seen, style: { ...seen.style, room: "study" } };
+    expect(readSave(JSON.stringify(back))!.style.room).toBe("study");
+  });
   it("has every colour of every room in both", () => {
     for (const room of ROOMS)
       for (const vars of [room.dark, room.light]) {

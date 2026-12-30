@@ -120,6 +120,8 @@ export interface State {
   };
   style: Style;
   settings: Settings;
+  /** Set once a save has been shown the Violet look. After that the room is the player's choice. */
+  look: 2;
 }
 
 const KEY = "chesstopia.v1";
@@ -203,6 +205,7 @@ export function initialState(start = 1000, rd = 350): State {
       dailyGoal: 10,
       mode: "dark",
     },
+    look: 2,
   };
 }
 
@@ -250,7 +253,8 @@ export function readSave(text: string | null): State | null {
       ratings,
       puzzles: { ...base.puzzles, ...raw.puzzles },
       settings: { ...base.settings, mode: oldMode(raw), ...raw.settings },
-      style: { ...base.style, ...raw.style },
+      style: { ...base.style, ...raw.style, ...(raw.look ? {} : { room: base.style.room }) },
+      look: 2,
       lastSetup: { ...setup, assists: assists(setup.assists) },
       live: raw.live ? { ...raw.live, assists: assists(raw.live.assists) } : null,
     };

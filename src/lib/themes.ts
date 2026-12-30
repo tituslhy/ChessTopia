@@ -228,6 +228,12 @@ const room = (id: string, name: string, dark: string, light: string): Room => ({
 // In the order of VARS: dark first, then light.
 export const ROOMS: Room[] = [
   room(
+    "violet",
+    "Violet",
+    "#13141c #13141c #1e1f2a #292a38 #373845 #f5f4fb #acaebe #b59aff #1b162d #81dcad #ff999d",
+    "#efedf6 #f5f3fa #fcfbff #eeebf7 #d8d4e6 #201d30 #59546b #603caf #ffffff #196342 #a72c43",
+  ),
+  room(
     "study",
     "The study",
     "#0f1f1b #1d3b32 #172b26 #213b34 #31504699 #f1f4ea #a9bdb1 #f4bb4a #2a1a00 #7fdc9a #ff8f7d",
@@ -267,6 +273,10 @@ export const ROOMS: Room[] = [
 
 /** Ready-made combinations. Everything in them can still be swapped separately. */
 export const PRESETS: { name: string; style: Style }[] = [
+  {
+    name: "Violet",
+    style: { board: "amethyst", pieces: "staunton", finish: "boxwood", room: "violet" },
+  },
   {
     name: "Grandmaster's study",
     style: { board: "walnut", pieces: "staunton", finish: "boxwood", room: "study" },
@@ -348,6 +358,7 @@ export function applyRoom(id: string, mode: Mode): () => void {
     const vars = roomTheme(id)[scheme];
     const root = document.documentElement;
     Object.entries(vars).forEach(([k, v]) => root.style.setProperty(k, v));
+    root.style.setProperty("--thumb", scheme === "light" ? "var(--surface)" : "var(--ink)");
     root.style.colorScheme = scheme;
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", vars["--bg"]);
   };

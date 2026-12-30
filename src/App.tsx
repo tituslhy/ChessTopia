@@ -16,7 +16,6 @@ const NAV = [
   ["play", "Play"],
   ["puzzles", "Puzzles"],
   ["progress", "Progress"],
-  ["style", "Style"],
 ] as const;
 
 class Catch extends Component<{ children: ReactNode }, { failed: boolean }> {
@@ -37,19 +36,36 @@ class Catch extends Component<{ children: ReactNode }, { failed: boolean }> {
   }
 }
 
-/** On wide screens the switch sits in the side rail. On a phone it's at the top of Style. */
-function ModeSwitch() {
-  const light = useScheme(useStore((s) => s.settings.mode)) === "light";
+function SoundSwitch() {
+  const sound = useStore((s) => s.settings.sound);
+  const label = sound ? "Mute sound" : "Enable sound";
   return (
     <button
-      className="mode-switch"
-      aria-label={light ? "Switch to dark" : "Switch to light"}
+      className="icon-button"
+      title={label}
+      aria-label={label}
+      onClick={() =>
+        setState((s) => ({ ...s, settings: { ...s.settings, sound: !s.settings.sound } }))
+      }
+    >
+      <Icon name={sound ? "sound" : "muted"} />
+    </button>
+  );
+}
+
+function ModeSwitch() {
+  const light = useScheme(useStore((s) => s.settings.mode)) === "light";
+  const label = light ? "Switch to dark" : "Switch to light";
+  return (
+    <button
+      className="icon-button"
+      title={label}
+      aria-label={label}
       onClick={() =>
         setState((s) => ({ ...s, settings: { ...s.settings, mode: light ? "dark" : "light" } }))
       }
     >
       <Icon name={light ? "moon" : "sun"} />
-      <span>{light ? "Dark" : "Light"}</span>
     </button>
   );
 }
@@ -64,18 +80,40 @@ export function App() {
   return (
     <>
       <PieceDefs />
-      <nav aria-label="Main">
-        <a className="brand" href="#/today">
-          ChessTopia
-        </a>
-        {NAV.map(([id, name]) => (
-          <a key={id} href={`#/${id}`} aria-current={tab === id ? "page" : undefined}>
-            <Icon name={id} />
-            <span>{name}</span>
+      <header className="topbar">
+        <div className="bar">
+          <a className="brand" href="#/today">
+            <svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">
+              <path
+                fillRule="evenodd"
+                d="M8 2l6 4 5-3-1 4c7 3 10 10 10 18h-9c3-4 3-7 2-10-1 5-8 6-9 10H5c1-6 9-8 11-13l-7 5-2-1-2 2-3-4 7-8zm2 7-2 2h3l1-2zM5 27h23l2 4H3z"
+              />
+            </svg>
+            ChessTopia
           </a>
-        ))}
-        <ModeSwitch />
-      </nav>
+          <nav aria-label="Main">
+            {NAV.map(([id, name]) => (
+              <a key={id} href={`#/${id}`} aria-current={tab === id ? "page" : undefined}>
+                <Icon name={id} />
+                <span>{name}</span>
+              </a>
+            ))}
+          </nav>
+          <div className="tools">
+            <SoundSwitch />
+            <ModeSwitch />
+            <a
+              className="icon-button"
+              href="#/style"
+              title="Style"
+              aria-label="Style"
+              aria-current={tab === "style" ? "page" : undefined}
+            >
+              <Icon name="style" />
+            </a>
+          </div>
+        </div>
+      </header>
       <main>
         {saveFailed && (
           <section className="panel note bad" role="alert">
