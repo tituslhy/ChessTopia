@@ -10,6 +10,8 @@ import { strong } from "../server/blob";
 import {
   addCards,
   finishGame,
+  bringMistakes,
+  FRESH_RD,
   freshStart,
   ratingPoints,
   recordPuzzle,
@@ -312,6 +314,30 @@ describe("playing on two devices", () => {
     expect(back.games.map((g) => g.id)).toEqual(["g10", "g1"]);
     expect(back.ratings.rapid.r).toBeCloseTo(played.ratings.rapid.r, 6);
     expect(back.ratings.rapid.peak).toBe(played.ratings.rapid.peak);
+  });
+  it("never resets what's online when a new device starts at 1500 too early", () => {
+    const played = run(run(start(), game(1, "win")), game(2, "win"));
+    // The phone picked 1500 before it had heard from the other devices.
+    const phone = { ...initialState(1500, FRESH_RD), welcomed: true };
+    const met = merge(phone, online(played), null);
+    expect(met.ratings).toEqual(merge(played, online(played), null).ratings);
+    expect(met.games.map((g) => g.id)).toEqual(["g2", "g1"]);
+  });
+  it("adds only the mistake puzzles of a backup", () => {
+    const card = { fen: "", moves: [], rating: 1500, themes: [], source: "game" as const };
+    const cards = (...ids: string[]) => ids.map((id) => ({ ...card, id, step: 0, due: 0 }));
+    const old = addCards(run(start(), game(1, "loss")), cards("a", "b"));
+    // One of them was already solved here, and must keep its place in the schedule.
+    const mine = reviewCard(addCards(run(start(), game(2, "win")), cards("a")), "a", true);
+    const both = bringMistakes(mine, old);
+    expect(both.puzzles.retry.map((c) => [c.id, c.step]).sort()).toEqual([
+      ["a", 1],
+      ["b", 0],
+    ]);
+    expect({ ...both, puzzles: null }).toEqual({ ...mine, puzzles: null });
+    expect(bringMistakes(both, old).puzzles.retry).toHaveLength(2);
+    // Another device gets it too.
+    expect(merge(mine, online(both), null).puzzles.retry).toHaveLength(2);
   });
   it("writes with the plain version of what it read", () => {
     expect([strong('W/"abc"'), strong('"abc"')]).toEqual(['"abc"', '"abc"']);

@@ -990,6 +990,16 @@ progress::-moz-progress-bar {
   font: 700 1.4rem var(--display);
   color: var(--accent);
 }
+.welcome h2 {
+  margin: 26px 0 10px;
+}
+.welcome .levels + p {
+  margin-top: 14px;
+}
+.levels em svg {
+  display: block;
+  width: 22px;
+}
 .bot-face {
   display: block;
   flex: none;
