@@ -238,6 +238,17 @@ export async function humanMove(
   return candidates[sample(adjusted)].lan
 }
 
+// Keep reviews sequential. The same worker also serves live games and hints.
+export async function reviewPosition(fen: string, signal: AbortSignal) {
+  const moves = new Chess(fen).moves({ verbose: true })
+  for (const budget of [160, 500]) {
+    if (signal.aborted) return
+    const { lines } = await evaluate(fen, moves, 1, 12, budget, signal, false)
+    if (lines.length) return lines[0]
+  }
+  if (!signal.aborted) throw new Error('Stockfish could not evaluate this position')
+}
+
 // Stockfish alone provides hints and the explicit unrated practice fallback.
 export async function chooseMove(
   fen: string,

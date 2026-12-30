@@ -147,6 +147,12 @@ export function delta(player: number, opponent: number, score: number) {
   const diff = Math.round(32 * (score - expected))
   return score === 1 ? Math.max(1, diff) : score === 0 ? Math.min(-1, diff) : diff
 }
+export type PuzzleTime = { elapsed: number; target: number }
+export function puzzleGain(base: number, { elapsed, target }: PuzzleTime) {
+  // Full Elo at target, up to 25% extra when fast, half credit after twice the target.
+  const multiplier = Math.min(1.25, Math.max(0.5, 1.5 - elapsed / (2 * target)))
+  return Math.max(1, Math.round(base * multiplier))
+}
 export const signed = (n: number) => (n > 0 ? '+' + n : String(n).replace('-', '−'))
 export type Result = {
   when: number
@@ -162,6 +168,7 @@ export type Result = {
   time?: Time
   reason?: string
   puzzle?: string
+  puzzleTime?: PuzzleTime
 }
 export type RecordBook = {
   ratings: Record<Format, number>

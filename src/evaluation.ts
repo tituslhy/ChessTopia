@@ -1,6 +1,6 @@
 import type { Move } from 'chess.js'
 
-export type Candidate = { move: Move; score: number }
+export type Candidate = { move: Move; score: number; continuation?: string[] }
 
 export function shortlist(moves: Move[], weights: number[]) {
   return moves
@@ -42,7 +42,9 @@ export class Variations {
     )
       return
     const score = kind === 'cp' ? +value : Math.sign(+value) * (100000 - Math.abs(+value) * 100)
-    this.pending.push({ move, score })
+    const continuation =
+      this.count === 1 ? message.split(' pv ')[1]?.trim().split(/\s+/).slice(1, 4) : undefined
+    this.pending.push({ move, score, continuation })
     if (this.pending.length === this.count) this.lines = this.pending.slice()
   }
 }

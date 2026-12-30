@@ -15,9 +15,13 @@ Progress is local to the browser and origin. Switching devices, changing the sit
 ## Playing and learning
 
 - Choose **Change bot** to pick an opponent and change its strength. **Match my rating** gives the bot your rating for the selected time format, within the 400–2400 range. Attacking bots favor threats, defensive bots favor king safety and exchanges, tricky bots look for forks and checks, and balanced bots have no extra style preference.
-- Choose **Game settings** to enable hints and takebacks for unrated practice. Tap two squares or drag to move. Switching sections or hiding the page pauses your game. Finished games can be reviewed one move at a time in **Progress**.
+- Choose **Game settings** to enable hints and takebacks for unrated practice. Tap two squares or drag to move. Switching sections or hiding the page pauses your game.
+- **New game** saves a match in progress once a move has been made. Open **Saved** in setup to resume it, including the original clocks and settings. Only finished games affect ratings.
+- Use **←** and **→** or tap a move to replay the board. The live clock keeps running unless paused. **End** or **Back to game** returns to the latest position. Use **Undo** to take back your turn in practice.
+- Choose **Game review** after a match or open a game from **Progress**. A short local Stockfish search marks your inaccuracies (?!), mistakes (?) and blunders (??). Jump between them to see possible replies and a suggested move in green. Scores are from your side, with positive values favoring you. Short searches can miss tactics.
+- Choose **Practice mistakes** after a loss or select a saved result in **Puzzles → My losses**. Stockfish turns the moves it flags into one-move puzzles, starting with the most costly mistakes. Try a better move, then step through the suggested continuation. These drills are unrated and leave your current puzzle intact. A loss with no flagged moves produces no puzzles.
 - Make a move while the bot thinks to queue one premove. The red squares show what you queued. Press Escape or click the board to clear it. If the move is legal after the reply, it plays after 0.1 seconds. Otherwise you can choose another move.
-- Right-drag between squares to draw an arrow, or right-click one square to circle it. Repeat to remove a mark. A left click or Escape clears the annotations.
+- Right-drag or Shift-drag between squares to draw an arrow, or right-click one square to circle it. Repeat to remove a mark. A left click or Escape clears the annotations.
 - Use the filter icon in **Puzzles** to change difficulty, choose a motif or revisit misses. Only the first attempt affects your rating. Wrong moves, hints and revealed solutions count as misses. Replays are for practice.
 - Use the palette to mix eight board themes and three piece sets. Change your name and avatar in your profile.
 
@@ -26,6 +30,8 @@ Progress is local to the browser and origin. Switching devices, changing the sit
 Bullet, Blitz, Rapid, Classical, Untimed and Puzzles each start at 1200. Timed games use starting seconds plus 40 times the increment. The cutoffs for Blitz, Rapid and Classical are 180, 600 and 1800 seconds respectively.
 
 The rating change is 32 times the difference between the actual score and the Elo expected score, rounded to the nearest integer. Decisive results always move the rating by at least one point. At equal ratings a win adds 16 and a loss subtracts 16. These are local practice estimates.
+
+Rated puzzles have a soft time target based on difficulty and solution length. A one-move 1200 puzzle starts at 20 seconds. Each additional player move adds 10 seconds, with a 5-second adjustment per 250 rating points and a minimum of 15 seconds. Automatic replies and time away from the puzzle screen pause the timer. Solving in half the target time earns a 25% bonus. At the target you get the base gain. At twice the target or later you still earn half, rounded to at least one point. Miss penalties are independent of speed.
 
 Each format retains lifetime totals and the latest 250 results. Progress displays up to 40 recent results per format.
 

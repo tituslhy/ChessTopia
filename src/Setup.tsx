@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import {
   Bot as BotIcon,
   ChevronDown,
@@ -47,11 +47,13 @@ export function Setup({
   set,
   rating,
   start,
+  children,
 }: {
   config: Settings
   set: (s: Settings) => void
   rating: number
   start: () => void
+  children?: ReactNode
 }) {
   const [modal, show] = useState('')
   const [draft, pick] = useState(config)
@@ -64,6 +66,7 @@ export function Setup({
       <div className="row heading">
         <BotIcon />
         <h1>Play vs Bot</h1>
+        {children}
       </div>
       <Rival
         config={config}

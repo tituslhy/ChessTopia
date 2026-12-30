@@ -1,4 +1,12 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode, type PointerEvent } from 'react'
+import {
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type PointerEvent,
+} from 'react'
 import { Chess, SQUARES, type Color, type Square } from 'chess.js'
 import { X, Check, Signal, CircleHelp } from 'lucide-react'
 import { boards, bots, delta, signed, type Prefs } from './core'
@@ -138,7 +146,7 @@ export function RatingInfo({
             </b>
             <div className="row between">
               {[
-                [1, puzzle ? 'Solve' : 'Win'],
+                [1, puzzle ? 'At target' : 'Win'],
                 ...(puzzle ? [] : [[0.5, 'Draw']]),
                 [0, puzzle ? 'Miss' : 'Loss'],
               ].map(([score, label]) => (
@@ -148,8 +156,16 @@ export function RatingInfo({
               ))}
             </div>
           </div>
+          {puzzle && (
+            <p>
+              Targets depend on difficulty and solution length. Solve in half the target time for a 25%
+              boost. You earn the base points at target time. Credit decreases gradually to half at
+              double the target, with at least one point for every rated solve. Speed never changes the
+              cost of a miss.
+            </p>
+          )}
           <p>
-            At equal ratings, a win earns 16 and a loss costs 16. Against a weaker opponent you’re
+            At equal ratings, the base gain and loss are both 16. Against a weaker opponent you’re
             expected to win, so a win earns less and a loss costs more. Against a stronger opponent the
             reverse applies.
           </p>
@@ -275,6 +291,47 @@ export function Strength({ rating }: { rating: number }) {
   )
 }
 
+export function useMoveKeys(
+  enabled: boolean,
+  at: number,
+  last: number,
+  jump: (ply: number) => void,
+  first = 0,
+) {
+  const navigate = useEffectEvent((e: KeyboardEvent) => {
+    if (
+      e.defaultPrevented ||
+      e.altKey ||
+      e.ctrlKey ||
+      e.metaKey ||
+      e.shiftKey ||
+      document.querySelector('dialog[open]') ||
+      (e.target instanceof HTMLElement &&
+        (e.target.isContentEditable || e.target.matches('input,select,textarea')))
+    )
+      return
+    const target =
+      e.key === 'ArrowLeft'
+        ? at - 1
+        : e.key === 'ArrowRight'
+          ? at + 1
+          : e.key === 'Home'
+            ? first
+            : e.key === 'End'
+              ? last
+              : undefined
+    if (target === undefined) return
+    e.preventDefault()
+    if (target >= first && target <= last && target !== at) jump(target)
+  })
+  useEffect(() => {
+    if (!enabled) return
+    const handle = (e: KeyboardEvent) => navigate(e)
+    window.addEventListener('keydown', handle)
+    return () => window.removeEventListener('keydown', handle)
+  }, [enabled])
+}
+
 const pieceNames = { p: 'pawn', q: 'queen', b: 'bishop', k: 'king', r: 'rook', n: 'knight' }
 function Arrow({ mark, orientation }: { mark: string; orientation: Color }) {
   function center(square: string) {
@@ -317,6 +374,7 @@ export function Board({
   premoveSide,
   premove = '',
   queue,
+  recommendation = '',
   tip = '',
   bad = '',
   overlay,
@@ -328,6 +386,7 @@ export function Board({
   premoveSide?: Color
   premove?: string
   queue?: (uci: string) => void
+  recommendation?: string
   tip?: string
   bad?: string
   overlay?: ReactNode
@@ -343,15 +402,22 @@ export function Board({
   const press = useRef<{ square: Square; x: number; y: number; selected: boolean } | null>(null)
   const last = useMemo(() => chess.history({ verbose: true }).at(-1), [chess])
   const fen = chess.fen()
+  const previousPremoveSide = useRef(premoveSide)
   useEffect(() => {
-    select(undefined)
+    // A reply can arrive between the two taps or during a drag.
+    const keepSelection =
+      previousPremoveSide.current === player && move && from && chess.get(from)?.color === player
+    previousPremoveSide.current = premoveSide
+    if (!keepSelection) {
+      select(undefined)
+      setDrag(undefined)
+      press.current = null
+    }
     promoteAt('')
-    setDrag(undefined)
-    press.current = null
     drawing.current = null
     setPreview('')
     setMarks([])
-  }, [fen, orientation, !!input])
+  }, [fen, orientation, !!input, premoveSide])
   useEffect(() => {
     const escape = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
@@ -379,7 +445,7 @@ export function Board({
   }
   function down(e: PointerEvent<HTMLButtonElement>, s: Square) {
     if (!e.isPrimary) return
-    if (e.button === 2 || (e.button === 0 && e.ctrlKey)) {
+    if (e.button === 2 || e.buttons & 2 || (e.button === 0 && (e.ctrlKey || e.shiftKey))) {
       e.preventDefault()
       e.currentTarget.setPointerCapture(e.pointerId)
       drawing.current = s
@@ -399,9 +465,17 @@ export function Board({
     select(s)
   }
   function pointer(e: PointerEvent, up: boolean) {
+    if (!drawing.current && !press.current) return
+    // Use board coordinates even while the starting tile has captured the pointer.
+    const rect = e.currentTarget.getBoundingClientRect()
+    const file = Math.floor((8 * (e.clientX - rect.left)) / rect.width)
+    const rank = Math.floor((8 * (e.clientY - rect.top)) / rect.height)
+    const i = rank * 8 + file
+    const target =
+      file >= 0 && file < 8 && rank >= 0 && rank < 8
+        ? SQUARES[orientation === 'w' ? i : 63 - i]
+        : undefined
     if (drawing.current && e.isPrimary) {
-      const tile = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-square]')
-      const target = tile && e.currentTarget.contains(tile) ? tile.dataset.square : undefined
       const mark = target ? drawing.current + target : ''
       if (!up) return setPreview(mark)
       if (mark && mark.slice(0, 2) === mark.slice(2) && premove) queue?.('')
@@ -418,8 +492,6 @@ export function Board({
       if (moved) setDrag({ square, x: e.clientX, y: e.clientY })
       return
     }
-    const target = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-square]')
-      ?.dataset.square as Square | undefined
     if (target && moved && target !== square) play(target)
     else if (selected && !moved) select(undefined)
     setDrag(undefined)
@@ -491,8 +563,18 @@ export function Board({
           </button>
         )
       })}
-      {(marks.length > 0 || preview) && (
+      {(marks.length > 0 || preview || premove || recommendation) && (
         <svg aria-hidden="true" className="arrows" viewBox="0 0 8 8">
+          {recommendation && (
+            <g color="#087849">
+              <Arrow mark={recommendation} orientation={orientation} />
+            </g>
+          )}
+          {premove && (
+            <g color="#d11748">
+              <Arrow mark={premove} orientation={orientation} />
+            </g>
+          )}
           {marks.map((mark) => (
             <Arrow key={mark} mark={mark} orientation={orientation} />
           ))}

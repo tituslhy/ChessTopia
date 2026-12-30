@@ -26,12 +26,15 @@ import {
   bots,
   control,
   delta,
+  puzzleGain,
+  clock,
   formats,
   signed,
   unlock,
 } from './core'
 import { Play } from './Play'
 import { Puzzles } from './Puzzles'
+import { LossPuzzles } from './LossPuzzles'
 import { Avatar, Profile, IconButton } from './ui'
 import './style.css'
 
@@ -45,6 +48,7 @@ function App() {
   const [prefs, save] = useStored('preferences', defaults)
   const [book, update] = useStored('book', emptyBook)
   const [page, go] = useState(location.hash.slice(1) || 'play')
+  const [section, mode, gameId] = page.split('/')
   const [review, view] = useState<Result>()
   const [modal, show] = useState('')
   const [pool, focus] = useState<Format>(book.history[0]?.pool ?? 'Rapid')
@@ -86,7 +90,11 @@ function App() {
   const log: Log = (data) => {
     focus(data.pool)
     const before = book.ratings[data.pool]
-    const change = data.rated ? delta(before, data.opponent, data.score) : 0
+    const base = data.rated ? delta(before, data.opponent, data.score) : 0
+    const change =
+      data.rated && data.pool === 'Puzzles' && data.score === 1 && data.puzzleTime
+        ? puzzleGain(base, data.puzzleTime)
+        : base
     update((old) => {
       const id = data.puzzle
       const missed = id
@@ -147,8 +155,8 @@ function App() {
               <a
                 href={'#' + key}
                 key={key}
-                className={'row ' + (page === key ? 'current' : '')}
-                aria-current={page === key ? 'page' : undefined}
+                className={'row ' + (section === key ? 'current' : '')}
+                aria-current={section === key ? 'page' : undefined}
                 onClick={() => view(undefined)}
               >
                 <Icon size={20} />
@@ -177,6 +185,8 @@ function App() {
       {warning && <p role="alert">Browser storage is full or unavailable. Changes may not save.</p>}
       {review ? (
         <Play key="review" {...shared} review={review} exit={() => view(undefined)} />
+      ) : section === 'puzzles' && mode === 'losses' ? (
+        <LossPuzzles book={book} prefs={prefs} gameId={gameId} />
       ) : page === 'puzzles' ? (
         <Puzzles {...shared} />
       ) : page === 'progress' ? (
@@ -267,6 +277,7 @@ function App() {
                   {g.puzzle ? '#' + g.puzzle : bots[g.bot!].name} · {g.opponent}
                   <small>
                     {g.time ? control(g.time) + ' · ' : ''}
+                    {g.puzzleTime && clock(g.puzzleTime.elapsed) + ' · '}
                     {new Date(g.when).toLocaleDateString()}
                   </small>
                 </span>

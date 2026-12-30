@@ -1384,6 +1384,10 @@ input[type='range'] {
   .layout .setup .heading {
     display: none;
   }
+  .layout .setup .heading:has(.savedGames) {
+    display: flex;
+    order: -1;
+  }
   .setup .rival {
     order: -2;
   }
@@ -1473,5 +1477,211 @@ input[type='range'] {
   }
   .rival .portrait {
     width: 56%;
+  }
+}
+
+.puzzleClock {
+  font-size: 16px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  gap: 6px;
+}
+.puzzleClock span {
+  color: var(--glow);
+  font-size: 14px;
+  padding-left: 6px;
+}
+.backLive,
+.coach button {
+  color: var(--glow);
+  min-height: 32px;
+  font-size: 14px;
+  gap: 5px;
+}
+.layout .analyzing {
+  gap: 12px;
+}
+.analyzing .moves {
+  height: clamp(84px, calc(100svh - 695px), 210px);
+}
+.coach {
+  padding: 12px 15px;
+  background: linear-gradient(135deg, #353052, #272639);
+  border-radius: 14px;
+  display: grid;
+  gap: 7px;
+}
+.coach progress {
+  width: 100%;
+  height: 5px;
+  accent-color: var(--accent);
+}
+.coach p,
+.coach small {
+  font-size: 14px;
+  color: #d2cee8;
+  line-height: 1.4;
+}
+.coach .compare {
+  background: #ffffff0e;
+  color: #efeaff;
+  min-height: 38px;
+}
+.coach .compare:hover {
+  background: #ffffff18;
+}
+.grade0 {
+  color: #86e7c1;
+}
+.grade1 {
+  color: #ffdc80;
+}
+.grade2 {
+  color: #ffa567;
+}
+.grade3 {
+  color: #ff8895;
+}
+@media (max-width: 900px) {
+  .match .controls {
+    order: -3;
+    margin: 0;
+  }
+  .match .status,
+  .match .reviewButton,
+  .coach {
+    order: -2;
+  }
+  .match.analyzing .actions {
+    order: 1;
+  }
+}
+@media (max-width: 420px) {
+  .puzzleClock,
+  .puzzleClock span {
+    font-size: 13px;
+  }
+  .puzzleClock svg {
+    display: none;
+  }
+  .puzzleClock span {
+    padding: 0;
+  }
+  .puzzleClock {
+    gap: 5px;
+  }
+}
+.newMatch,
+.savedGames {
+  background: #b59aff18;
+  color: var(--glow);
+  font-size: 14px;
+  gap: 4px;
+  min-height: 36px;
+  padding: 0 10px;
+  white-space: nowrap;
+}
+.savedMatch {
+  background: var(--raised);
+  text-align: left;
+  padding: 12px;
+  gap: 12px;
+}
+.savedMatch .avatar {
+  width: 44px;
+  flex: none;
+}
+.savedMatch:hover,
+.savedGames:hover,
+.newMatch:hover {
+  background: #b59aff2a;
+}
+.match > .between:first-child {
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.match > .between:first-child > .row {
+  gap: 3px;
+}
+.match > .between:first-child h2 {
+  font-size: 18px;
+}
+@media (max-width: 900px) {
+  .match:not(.analyzing) > .between:first-child {
+    order: -2;
+  }
+}
+@media (max-width: 390px) {
+  .match > .between:first-child h2 {
+    font-size: 16px;
+  }
+  .newMatch,
+  .savedGames {
+    font-size: 13px;
+    padding: 0 6px;
+  }
+  .setup .heading {
+    flex-wrap: wrap;
+  }
+}
+
+.lossLink {
+  border: 1px solid #b59aff35;
+  background: #b59aff10;
+  color: #d4c5ff;
+  font-weight: 650;
+  font-size: 15px;
+  border-radius: 11px;
+  padding: 11px 14px;
+}
+.lossLink:hover {
+  background: #b59aff22;
+}
+.training .lossLink {
+  order: 1;
+  grid-column: 1 / -1;
+}
+.lossLibrary {
+  max-width: 680px;
+  gap: 16px;
+}
+.lossLibrary .savedMatch {
+  color: var(--light);
+  padding: 16px;
+  border-radius: 14px;
+}
+.lossLibrary .savedMatch small {
+  margin-top: 4px;
+}
+.lossLibrary progress {
+  accent-color: var(--accent);
+  width: 100%;
+}
+.drill .avatar {
+  width: 48px;
+}
+.drill p {
+  margin: 12px 0;
+}
+.drillNav button {
+  color: var(--glow);
+  padding: 8px;
+}
+@media (max-width: 900px) {
+  .match .lossLink {
+    order: -2;
+  }
+  .drill .trainingHero {
+    order: 2;
+  }
+  .drill .bottom {
+    grid-template-columns: 1fr 1fr;
+  }
+  .drill .bottom > * {
+    font-size: 14px;
+    text-align: center;
+    height: auto;
+    min-height: 46px;
+    padding: 6px;
   }
 }

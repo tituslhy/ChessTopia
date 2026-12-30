@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import {
   Puzzle,
   Lightbulb,
@@ -9,9 +9,11 @@ import {
   ChevronRight,
   Target,
   ListFilter,
+  Timer,
+  History,
 } from 'lucide-react'
-import { useStored, position, signed, sound } from './core'
-import { Board, RatingInfo, Avatar, IconButton, Modal } from './ui'
+import { useStored, position, signed, sound, clock, delta, puzzleGain, type PuzzleTime } from './core'
+import { Board, RatingInfo, Avatar, IconButton, Modal, useMoveKeys } from './ui'
 import type { PageProps } from './Play'
 
 type PuzzleRow = [string, string, string, number, string]
@@ -21,6 +23,58 @@ type Attempt = {
   outcome?: 'miss' | 'solved' | 'shown' | 'retry'
   change?: number
   practice: boolean
+  timing?: PuzzleTime
+}
+
+// Count time spent thinking, excluding automatic replies and time away from the board.
+function usePuzzleClock(id: string | undefined, running: boolean) {
+  const key = 'chesstopia:puzzleClock'
+  const accumulated = useRef(0)
+  const start = useRef<number | null>(null)
+  const [elapsed, display] = useState(0)
+  function read() {
+    return accumulated.current + (start.current === null ? 0 : performance.now() - start.current)
+  }
+  useEffect(() => {
+    if (!id) return
+    accumulated.current = 0
+    try {
+      const saved = JSON.parse(localStorage.getItem(key) ?? 'null')
+      if (saved?.id === id && Number.isFinite(saved.elapsed)) accumulated.current = saved.elapsed
+    } catch {
+      /* Keep the timer in memory when storage is unavailable. */
+    }
+    display(accumulated.current)
+  }, [id])
+  useEffect(() => {
+    if (!id || !running) return
+    function stop() {
+      accumulated.current = read()
+      start.current = null
+      try {
+        localStorage.setItem(key, JSON.stringify({ id, elapsed: accumulated.current }))
+      } catch {
+        /* The app handles storage warnings in useStored. */
+      }
+    }
+    function sync() {
+      if (document.hidden) stop()
+      else start.current ??= performance.now()
+    }
+    sync()
+    const timer = setInterval(() => display(read()), 500)
+    document.addEventListener('visibilitychange', sync)
+    window.addEventListener('pagehide', stop)
+    window.addEventListener('pageshow', sync)
+    return () => {
+      stop()
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', sync)
+      window.removeEventListener('pagehide', stop)
+      window.removeEventListener('pageshow', sync)
+    }
+  }, [id, running])
+  return { elapsed, read }
 }
 const themes = [
   'All',
@@ -106,6 +160,11 @@ export function Puzzles({ prefs, book, log }: PageProps) {
   const chess = useMemo(() => position(line.slice(0, ply), current?.row[1]), [line, ply, current?.row])
   const ended = ['solved', 'shown', 'retry'].includes(current?.outcome ?? '')
   const auto = !!current && !ended && current.ply % 2 === 0
+  const timer = usePuzzleClock(
+    current?.row[0],
+    !!current && !current.practice && !current.outcome && !auto,
+  )
+  useMoveKeys(ended, ply, line.length, seek, 1)
   useEffect(() => {
     if (!current || !auto) return
     const id = setTimeout(() => {
@@ -128,9 +187,25 @@ export function Puzzles({ prefs, book, log }: PageProps) {
   const [id, fen, , difficulty, tags] = a.row
   const side = fen.split(' ')[1] === 'w' ? 'b' : 'w'
   const sideText = side === 'w' ? 'White' : 'Black'
-  const result = (score: number) =>
-    log({ score, pool: 'Puzzles', opponent: difficulty, puzzle: id, rated: !a.practice })
-  const failed = () => a.change ?? result(0)
+  // The first ply sets up the tactic. Allow ten seconds per extra player move.
+  const extraMoves = Math.floor(line.length / 2) - 1
+  const target = 1000 * Math.max(15, 20 + 5 * Math.round((difficulty - 1200) / 250) + 10 * extraMoves)
+  const timing = a.timing ?? { target, elapsed: timer.elapsed }
+  const base = delta(rating - (a.change ?? 0), difficulty, 1)
+  const gain = puzzleGain(base, timing)
+  function result(score: number) {
+    if (a.change !== undefined) return { change: a.change, timing: a.timing }
+    const puzzleTime = a.practice ? undefined : { target, elapsed: timer.read() }
+    const change = log({
+      score,
+      pool: 'Puzzles',
+      opponent: difficulty,
+      puzzle: id,
+      rated: !a.practice,
+      puzzleTime,
+    })
+    return { change, timing: puzzleTime }
+  }
   function play(m: string) {
     const played = position(line.slice(0, a.ply), fen)
     played.move(m)
@@ -138,7 +213,7 @@ export function Puzzles({ prefs, book, log }: PageProps) {
     if (line[a.ply] !== m && !played.isCheckmate()) {
       sound(prefs.sound, 'miss')
       wrong(m.slice(2, 4))
-      set({ ...a, change: failed(), outcome: 'miss' })
+      set({ ...a, ...result(0), outcome: 'miss' })
       return
     }
     wrong('')
@@ -150,7 +225,7 @@ export function Puzzles({ prefs, book, log }: PageProps) {
         ...a,
         row,
         ply: solution.length,
-        change: a.change ?? result(1),
+        ...result(1),
         outcome: a.outcome === 'miss' ? 'retry' : 'solved',
       })
     } else {
@@ -160,14 +235,14 @@ export function Puzzles({ prefs, book, log }: PageProps) {
   }
   function assist(reveal: boolean) {
     wrong('')
-    const change = failed()
+    const scored = result(0)
     if (reveal) {
       hint('')
-      set({ ...a, outcome: 'shown', change, ply: line.length })
+      set({ ...a, outcome: 'shown', ...scored, ply: line.length })
       seek(1)
     } else {
       hint(tip ? line[a.ply] : line[a.ply].slice(0, 2))
-      set({ ...a, outcome: 'miss', change })
+      set({ ...a, outcome: 'miss', ...scored })
     }
   }
   const solution = ended ? position(line, fen).history() : []
@@ -193,7 +268,15 @@ export function Puzzles({ prefs, book, log }: PageProps) {
         <div className="player row">
           <Target />
           <b>{ended ? 'Solution' : auto ? 'Opponent’s reply' : sideText + ' to move'}</b>
-          <span className="push muted">Puzzle #{id}</span>
+          {a.practice || (a.outcome && !a.timing) ? (
+            <span className="push muted">Puzzle #{id}</span>
+          ) : (
+            <span className="push row puzzleClock">
+              <Timer size={17} />
+              {clock(Math.floor(timing.elapsed / 1000) * 1000)}
+              <span>Target {clock(timing.target)}</span>
+            </span>
+          )}
         </div>
         <Board
           chess={chess}
@@ -208,11 +291,22 @@ export function Puzzles({ prefs, book, log }: PageProps) {
           <b>{prefs.name}</b>
           <span className="muted">{rating}</span>
           <span className="push">
-            {a.practice ? 'Practice' : a.change !== undefined ? signed(a.change) : 'Rated puzzle'}
+            {a.practice ? (
+              'Practice'
+            ) : a.change !== undefined ? (
+              signed(a.change)
+            ) : (
+              <span className={gain > base ? 'good' : ''}>
+                {gain > base ? 'Speed boost ' : 'Solve '}+{gain}
+              </span>
+            )}
           </span>
         </div>
       </div>
       <aside className="panel training">
+        <a className="row lossLink" href="#puzzles/losses">
+          <History size={18} /> My losses <ArrowRight size={16} className="push" />
+        </a>
         <div className="row between">
           <div className="row heading">
             <Puzzle />
@@ -242,6 +336,15 @@ export function Puzzles({ prefs, book, log }: PageProps) {
         </div>
         <section aria-live="polite">
           <h2>{status}</h2>
+          {a.outcome === 'solved' && a.timing && (
+            <small>
+              {a.change! > base
+                ? 'Speed bonus · +' + (a.change! - base) + ' included'
+                : a.change! < base
+                  ? 'Earned ' + a.change + ' of ' + base + ' base points'
+                  : 'Full base points'}
+            </small>
+          )}
           {ended ? (
             <>
               <p>{tags.split(' ').map(title).join(' · ')}</p>
@@ -281,7 +384,14 @@ export function Puzzles({ prefs, book, log }: PageProps) {
             <>
               <button
                 onClick={() => {
-                  set({ ...a, ply: 1, outcome: undefined, change: undefined, practice: true })
+                  set({
+                    ...a,
+                    ply: 1,
+                    outcome: undefined,
+                    change: undefined,
+                    timing: undefined,
+                    practice: true,
+                  })
                   seek(undefined)
                 }}
               >

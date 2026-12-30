@@ -14,6 +14,8 @@ import {
   ChevronsLeft,
   ChevronsRight,
   Swords,
+  FolderClock,
+  Plus,
 } from 'lucide-react'
 import {
   bots,
@@ -31,10 +33,11 @@ import {
   type Log,
   type Result,
 } from './core'
-import { Board, Avatar, Modal, IconButton } from './ui'
+import { Board, Avatar, Modal, IconButton, useMoveKeys } from './ui'
 import { Setup, Rival } from './Setup'
 import { chooseMove, humanMove } from './engine'
 import { replyDelay } from './pace'
+import { useReview, Coach, symbols } from './Review'
 import Piece from './Piece'
 
 type Game = {
@@ -46,6 +49,7 @@ type Game = {
   result?: { score: number; reason: string; change: number }
 }
 export type PageProps = { prefs: Prefs; book: RecordBook; log: Log }
+type PausedGame = { game: Game; settings: Settings; when: number }
 
 function Player({
   name,
@@ -105,10 +109,12 @@ export function MoveList({
   moves,
   at,
   jump,
+  grades,
 }: {
   moves: string[]
   at: number
-  jump?: (i: number) => void
+  jump: (i: number) => void
+  grades?: Map<number, number>
 }) {
   const box = useRef<HTMLDivElement>(null)
   const san = useMemo(() => position(moves).history(), [moves])
@@ -131,10 +137,14 @@ export function MoveList({
                       <button
                         key={k}
                         className={at === i + k + 1 ? 'here' : ''}
-                        disabled={!jump}
-                        onClick={() => jump?.(i + k + 1)}
+                        onClick={() => jump(i + k + 1)}
                       >
                         {item}
+                        {!!grades?.get(i + k + 1) && (
+                          <b className={'grade' + grades.get(i + k + 1)}>
+                            {symbols[grades.get(i + k + 1)!]}
+                          </b>
+                        )}
                       </button>
                     ),
                 )}
@@ -142,29 +152,27 @@ export function MoveList({
             ),
         )}
       </div>
-      {jump && (
-        <div className="row between controls">
-          <IconButton label="Starting position" disabled={!at} onClick={() => jump(0)}>
-            <ChevronsLeft />
-          </IconButton>
-          <IconButton label="Previous move" disabled={!at} onClick={() => jump(at - 1)}>
-            <ChevronLeft />
-          </IconButton>
-          <span>
-            {at} / {moves.length}
-          </span>
-          <IconButton label="Next move" disabled={at === moves.length} onClick={() => jump(at + 1)}>
-            <ChevronRight />
-          </IconButton>
-          <IconButton
-            label="Final position"
-            disabled={at === moves.length}
-            onClick={() => jump(moves.length)}
-          >
-            <ChevronsRight />
-          </IconButton>
-        </div>
-      )}
+      <div className="row between controls">
+        <IconButton label="Starting position" disabled={!at} onClick={() => jump(0)}>
+          <ChevronsLeft />
+        </IconButton>
+        <IconButton label="Previous move" disabled={!at} onClick={() => jump(at - 1)}>
+          <ChevronLeft />
+        </IconButton>
+        <span>
+          {at} / {moves.length}
+        </span>
+        <IconButton label="Next move" disabled={at === moves.length} onClick={() => jump(at + 1)}>
+          <ChevronRight />
+        </IconButton>
+        <IconButton
+          label="Final position"
+          disabled={at === moves.length}
+          onClick={() => jump(moves.length)}
+        >
+          <ChevronsRight />
+        </IconButton>
+      </div>
     </>
   )
 }
@@ -178,6 +186,8 @@ export function Play({
 }: { review?: Result; exit: () => void } & PageProps) {
   const [settings, configure] = useStored('config', initial)
   const [saved, save] = useStored<Game | null>('game', null)
+  const [shelf, storeGames] = useStored<PausedGame[]>('pausedGames', [])
+  const [showSaved, openSaved] = useState(false)
   const config: Settings = review
     ? {
         ...initial,
@@ -203,7 +213,10 @@ export function Play({
   const [flip, rotate] = useState(false)
   const [confirm, ask] = useState(false)
   const [modelError, reportError] = useState(false)
-  const [index, setIndex] = useState<number>()
+  const [index, setIndex] = useState<number | undefined>(
+    review ? (review.side === 'w' ? 0 : 1) : undefined,
+  )
+  const [reviewing, showReview] = useState(!!review)
   const [tip, hint] = useState('')
   const hintRequest = useRef<AbortController | null>(null)
   const [premove, queue] = useState('')
@@ -213,14 +226,73 @@ export function Play({
   const result = game?.result
   const active = !!game && !result && !paused
   const side = game?.side ?? (config.side === 'b' ? 'b' : 'w')
-  const at = index ?? game?.moves.length ?? 0
-  const chess = useMemo(() => position(game?.moves.slice(0, at) ?? []), [game?.moves, at])
+  const last = game?.moves.length ?? 0
+  const at = Math.min(index ?? last, last)
+  const browsing = at < last
+  // The live position drives clocks, bot searches and adjudication even during replay.
+  const chess = useMemo(() => position(game?.moves ?? []), [game?.moves])
+  const displayed = useMemo(
+    () => (browsing ? position(game!.moves.slice(0, at)) : chess),
+    [at, browsing, chess, game?.moves],
+  )
+  function jump(ply: number) {
+    queue('')
+    setIndex(ply >= last ? undefined : Math.max(0, ply))
+  }
+  useMoveKeys(!!game, at, last, jump)
   const turn = chess.turn(),
     timed = !!config.time[0]
   const anchor = useRef(performance.now())
   const ended = useRef(false)
   const fen = chess.fen()
   const history = useMemo(() => chess.history({ verbose: true }), [chess])
+  const visibleHistory = history.slice(0, at)
+  const canReview = !!result && history.some((m) => m.color === side)
+  const loss =
+    canReview && result.score === 0
+      ? (review ??
+        book.history.find(
+          (g) =>
+            g.score === 0 &&
+            g.bot === config.bot &&
+            g.side === side &&
+            g.opponent === config.rating &&
+            g.moves?.length === last &&
+            g.moves.every((m, i) => m === game!.moves[i]),
+        ))
+      : undefined
+  const analyzing = canReview && reviewing
+  const analysis = useReview(history, side, analyzing, analyzing && chess.isDraw())
+  const recommendation = analyzing
+    ? analysis.notes.find((n) => n.ply === at + 1)?.best.move.lan
+    : undefined
+  const grades = analyzing ? new Map(analysis.notes.map((n) => [n.ply, n.grade])) : undefined
+  function newGame() {
+    if (review) return exit()
+    if (game && !result && game.moves.length) {
+      const left = elapsed()
+      if (timed && !left[turn]) return flag({ ...game, left })
+      storeGames((old) => [{ game: { ...game, left }, settings, when: Date.now() }, ...old])
+    }
+    save(null)
+    queue('')
+    rotate(false)
+    showReview(false)
+    setIndex(undefined)
+    pause(false)
+    hint('')
+    window.scrollTo(0, 0)
+  }
+  function resume(item: PausedGame) {
+    configure(item.settings)
+    save(item.game)
+    storeGames((old) => old.filter((g) => g !== item))
+    openSaved(false)
+    ended.current = false
+    anchor.current = performance.now()
+    pause(false)
+    window.scrollTo(0, 0)
+  }
   function start() {
     const ms = config.time[0] * 60000
     save({
@@ -230,6 +302,7 @@ export function Play({
       left: { w: ms, b: ms },
     })
     ended.current = false
+    showReview(false)
     queue('')
     anchor.current = performance.now()
     setIndex(undefined)
@@ -241,6 +314,7 @@ export function Play({
   function finish(g: Game, score: number, reason: string) {
     if (ended.current) return
     ended.current = true
+    setIndex(undefined)
     ask(false)
     const change = log({
       pool,
@@ -396,7 +470,7 @@ export function Play({
   useEffect(() => {
     hint('')
     return () => hintRequest.current?.abort()
-  }, [at, paused])
+  }, [at, paused, analyzing, result?.reason])
   function undo() {
     if (!game) return
     const i = game.moves.length - (turn === side ? 2 : 1)
@@ -415,7 +489,7 @@ export function Play({
     const controller = new AbortController()
     hintRequest.current = controller
     hint('…')
-    const move = await chooseMove(fen, 3000, 'Balanced', 950, controller.signal)
+    const move = await chooseMove(displayed.fen(), 3000, 'Balanced', 950, controller.signal)
     if (move) hint(move)
   }
   function player(isBot: boolean) {
@@ -429,28 +503,29 @@ export function Play({
         prefs={prefs}
         active={active && turn === color}
         time={timed && !review ? (game?.left[color] ?? config.time[0] * 60000) : undefined}
-        captures={history
+        captures={visibleHistory
           .filter((m) => m.color === color && m.captured)
           .map((m) => (color === 'w' ? 'b' : 'w') + m.captured)}
       />
     )
   }
-  const playing = active && turn === side
+  const playing = active && !browsing && turn === side
   return (
     <main className="layout">
       <div className="stage">
         {player(!flip)}
         <Board
-          chess={chess}
+          chess={displayed}
           prefs={prefs}
           orientation={flip ? (side === 'w' ? 'b' : 'w') : side}
           move={playing ? play : undefined}
-          premoveSide={active && !playing ? side : undefined}
+          premoveSide={active && !browsing && turn !== side ? side : undefined}
           premove={premove}
+          recommendation={recommendation}
           queue={queue}
           tip={tip}
           overlay={
-            paused && !result && game ? (
+            paused && !browsing && !result && game ? (
               <button
                 className="primary"
                 onClick={() => {
@@ -467,12 +542,49 @@ export function Play({
         {player(flip)}
       </div>
       {!game ? (
-        <Setup config={config} set={configure} rating={rating} start={start} />
+        <Setup config={config} set={configure} rating={rating} start={start}>
+          {shelf.length > 0 && (
+            <button className="push savedGames" onClick={() => openSaved(true)}>
+              <FolderClock size={17} /> Saved ({shelf.length})
+            </button>
+          )}
+          {showSaved && (
+            <Modal title="Saved games" close={() => openSaved(false)}>
+              <p>Choose a game to resume. Its clock starts when you return to the board.</p>
+              {shelf.map((item) => {
+                const { game, settings, when } = item
+                const color = game.side === 'w' ? 'White' : 'Black'
+                return (
+                  <button className="row savedMatch" key={when} onClick={() => resume(item)}>
+                    <Avatar id={settings.bot} />
+                    <span>
+                      {bots[settings.bot].name} · {settings.rating} · {control(settings.time)}
+                      <small>
+                        {color} · Move {Math.floor(game.moves.length / 2) + 1} ·{' '}
+                        {settings.rated && !game.fallback ? 'Rated' : 'Practice'}
+                      </small>
+                      <small>
+                        Last move · {game.moves.at(-1)} · {new Date(when).toLocaleString()}
+                      </small>
+                    </span>
+                    <PlayIcon className="push" size={18} />
+                  </button>
+                )
+              })}
+            </Modal>
+          )}
+        </Setup>
       ) : (
-        <aside className="panel match">
+        <aside className={'panel match' + (analyzing ? ' analyzing' : '')}>
           <div className="row between">
-            <h2>{review ? 'Game review' : pool + ' · ' + control(config.time)}</h2>
+            <h2>{analyzing ? 'Game review' : pool + ' · ' + control(config.time)}</h2>
             <div className="row">
+              {!result && (
+                <button className="newMatch" title="Save this game and start another" onClick={newGame}>
+                  <Plus size={16} />
+                  New game
+                </button>
+              )}
               <IconButton label="Flip board" onClick={() => rotate(!flip)}>
                 <ArrowDownUp />
               </IconButton>
@@ -480,8 +592,10 @@ export function Play({
                 <IconButton
                   label={paused ? 'Resume' : 'Pause'}
                   onClick={() => {
-                    if (paused) anchor.current = performance.now()
-                    else tick()
+                    if (paused) {
+                      jump(last)
+                      anchor.current = performance.now()
+                    } else tick()
                     pause(!paused)
                   }}
                 >
@@ -490,7 +604,7 @@ export function Play({
               )}
             </div>
           </div>
-          <Rival config={config} />
+          {!analyzing && <Rival config={config} />}
           <div className="row between status" aria-live="polite">
             {result ? (
               <div>
@@ -501,6 +615,13 @@ export function Play({
                   {result.reason} · {config.rated ? pool + ' ' + signed(result.change) : 'Practice'}
                 </small>
               </div>
+            ) : browsing ? (
+              <>
+                <small>{paused ? 'Paused' : timed ? 'Clock running' : 'Reviewing moves'}</small>
+                <button className="backLive" onClick={() => jump(last)}>
+                  Back to game
+                </button>
+              </>
             ) : (
               <>
                 {premove ? (
@@ -519,27 +640,56 @@ export function Play({
                   </b>
                 )}
                 <small>
-                  {game.fallback ? 'Stockfish practice' : config.rated ? 'Rated' : 'Practice'}
+                  {active && !playing && !premove
+                    ? 'Premove now'
+                    : game.fallback
+                      ? 'Stockfish practice'
+                      : config.rated
+                        ? 'Rated'
+                        : 'Practice'}
                 </small>
               </>
             )}
           </div>
-          <MoveList moves={game.moves} at={at} jump={result ? setIndex : undefined} />
-          {(result || config.hints) && tip && (
+          {loss && (
+            <a className="row lossLink" href={'#puzzles/losses/' + loss.when}>
+              Practice mistakes <ChevronRight size={17} className="push" />
+            </a>
+          )}
+          {analyzing && <Coach analysis={analysis} at={at} jump={jump} />}
+          {canReview && !analyzing && (
+            <button
+              className="primary reviewButton"
+              onClick={() => {
+                hintRequest.current?.abort()
+                hint('')
+                showReview(true)
+                jump(side === 'w' ? 0 : 1)
+              }}
+            >
+              Game review
+            </button>
+          )}
+          <MoveList moves={game.moves} at={at} jump={jump} grades={grades} />
+          {(result || config.hints) && !analyzing && tip && (
             <small>
               {tip === '…' ? 'Analyzing…' : 'Suggested move · ' + tip.slice(0, 2) + ' → ' + tip.slice(2)}
             </small>
           )}
           <div className="actions row">
             {config.takebacks && !result && (
-              <button disabled={!active || game.moves.length < (side === 'w' ? 1 : 2)} onClick={undo}>
+              <button
+                disabled={!active || browsing || game.moves.length < (side === 'w' ? 1 : 2)}
+                onClick={undo}
+              >
                 <Undo2 />
                 Undo
               </button>
             )}
-            {(result || config.hints) && (
+            {analyzing && <button onClick={() => showReview(false)}>Close review</button>}
+            {!analyzing && (result || config.hints) && (
               <button
-                disabled={(!result && !playing) || chess.isGameOver() || tip === '…'}
+                disabled={(!result && !playing) || displayed.isGameOver() || tip === '…'}
                 onClick={suggest}
               >
                 <Lightbulb />
@@ -553,21 +703,12 @@ export function Play({
               </button>
             )}
             {result && (
-              <button
-                className="primary"
-                onClick={() => {
-                  if (review) return exit()
-                  save(null)
-                  rotate(false)
-                  setIndex(undefined)
-                  pause(false)
-                }}
-              >
+              <button className="primary" onClick={newGame}>
                 {review ? 'Back' : 'New game'}
               </button>
             )}
           </div>
-          {result && !review && (
+          {result && !review && !analyzing && (
             <button className="primary" onClick={start}>
               <Swords />
               Rematch
