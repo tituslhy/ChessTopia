@@ -79,6 +79,7 @@ The ± is a 95% range from the fit. The games are those from 30 December.
 - **Nadia and Ingrid may be a little stronger than listed.** Both measured about 100 points above 2000.
 - **The Kraken's 3200 is an estimate.** It is slow to test, and at that level nearly every opponent is too weak to tell us anything.
 - **Below 1320 the scale is stretched.** Stockfish's own levels stop there, so the weaker bots are placed by how they score against each other and the bottom level.
+- **The clock wasn't part of it.** Bots now take as long over a move in bullet as people do, so a slow one can lose on time. See [bot-speed.md](bot-speed.md).
 - **Chess960 wasn't measured.** Bots use the same rating there, but Maia learned from normal games, so they may be a little weaker.
 - **It is not chess.com's scale.** Every site has its own pool of players. Compare your ChessTopia rating with itself over time, not with your chess.com number.
 

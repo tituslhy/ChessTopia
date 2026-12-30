@@ -71,6 +71,52 @@ export const lowMs = (tc: TimeControl) => Math.min(20_000, (tc?.min ?? 60) * 20_
 /** The most of its clock a bot may spend on one move, so an increment always saves it. */
 export const mostMs = (leftMs: number) => Math.max(120, leftMs * 0.4);
 
+/** What decides how long somebody takes over a move when there's no time to waste. */
+export interface Hurry {
+  rating: number;
+  /** 1 is usual for the rating, higher is slower. */
+  pace: number;
+  /** Moves made so far, by both sides. */
+  ply: number;
+  /** Nobody has the opening ready in Chess960. */
+  shuffle: boolean;
+  /** How likely the last move was, from 0, out of the blue, to 1, the only one anybody plays. */
+  expected: number;
+}
+
+/**
+ * How long a person of this rating takes in bullet and hyperbullet. It follows 2,417 Lichess
+ * games of 15 seconds to 3 minutes: see docs/bot-speed.md. People run out of time, so bots do too.
+ */
+export function hurriedMs(
+  tc: { min: number; inc: number },
+  leftMs: number,
+  sure: number,
+  { rating, pace, ply, shuffle, expected }: Hurry,
+  rng: () => number = Math.random,
+): number {
+  const weaker = Math.max(0, Math.min(1.2, (2500 - rating) / 1400));
+  // A typical move in the middle of a one-minute game, and how that changes with the clock.
+  const usual = (1100 + 850 * weaker ** 1.5) * ((tc.min * 60 + tc.inc * 12) / 60) ** 0.9;
+  const opening = shuffle ? 1 : Math.min(1, 0.25 + 0.03 * ply);
+  const obvious = 1.15 - 0.6 * sure ** 3;
+  const surprise = 1.35 - 0.45 * Math.sqrt(expected);
+  const scramble = Math.min(1, 0.2 + (2 * leftMs) / (tc.min * 60_000));
+  // Mostly near the usual, with a long think now and then. Weaker players are less even.
+  const bell = Math.sqrt(-2 * Math.log(1 - rng())) * Math.cos(2 * Math.PI * rng());
+  const uneven = Math.exp(Math.min(2, bell) * (0.45 + 0.15 * weaker));
+  const ms = usual * pace * opening * obvious * surprise * scramble * uneven;
+  return Math.max(120, Math.min(ms, 8000, 700 + leftMs * 0.35));
+}
+
+/** Some games go quicker than others. The same game always gets the same answer. */
+export function tempoOf(gameId: string): number {
+  let hash = 2166136261;
+  for (const c of gameId) hash = Math.imul(hash ^ c.charCodeAt(0), 16777619);
+  hash = Math.imul(hash ^ (hash >>> 15), 2246822507);
+  return Math.exp((((hash ^ (hash >>> 13)) >>> 0) / 2 ** 32 - 0.5) * 0.9);
+}
+
 /** How long a bot pretends to think, so it feels like an opponent and not a vending machine. */
 export function botThinkMs(
   tc: TimeControl,

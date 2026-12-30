@@ -80,7 +80,15 @@ import {
   roomTheme,
   withBoard,
 } from "../src/lib/themes";
-import { botThinkMs, clockText, lowMs, poolFor, tcLabel } from "../src/lib/time";
+import {
+  botThinkMs,
+  clockText,
+  hurriedMs,
+  lowMs,
+  poolFor,
+  tcLabel,
+  tempoOf,
+} from "../src/lib/time";
 import { parseInfo, toCp, winChance, type EngineLine, type Score } from "../src/lib/uci";
 
 const live = (patch: Partial<LiveGame> = {}): LiveGame => ({
@@ -155,6 +163,47 @@ describe("time", () => {
       expect(left).toBeGreaterThan(500);
       left += 1000;
     }
+  });
+  it("hurries like a person of the bot's rating", () => {
+    const one = { min: 1, inc: 0 };
+    const mabel = { rating: 1150, pace: 1.25, ply: 30, shuffle: false, expected: 0.4 };
+    const carmen = { ...mabel, rating: 2450, pace: 0.85 };
+    // A roll that gives exactly the usual time.
+    const even = () => 0.25;
+    const ms = (who: typeof mabel, sure = 0.5) => hurriedMs(one, 40_000, sure, who, even);
+    expect(ms(mabel)).toBeGreaterThan(1.8 * ms(carmen));
+    expect(ms(mabel, 1)).toBeLessThan(0.6 * ms(mabel));
+    expect(ms({ ...mabel, expected: 0.01 })).toBeGreaterThan(1.1 * ms(mabel));
+    expect(ms({ ...mabel, ply: 3 })).toBeLessThan(0.5 * ms(mabel));
+    expect(hurriedMs(one, 3000, 0.5, mabel, even)).toBeLessThan(0.5 * ms(mabel));
+  });
+  it("lets Mabel run out of time in a long minute, but hardly ever Carmen", () => {
+    let seed = 1;
+    const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const lost = (
+      rating: number,
+      pace: number,
+      tc: { min: number; inc: number },
+      moves: number,
+    ) => {
+      let flags = 0;
+      for (let g = 0; g < 400; g++) {
+        let left = tc.min * 60_000;
+        const mood = pace * tempoOf(`game-${g}`);
+        for (let i = 1; i < moves && left > 0; i++) {
+          const who = { rating, pace: mood, ply: 2 * i + 1, shuffle: false, expected: rng() };
+          left -= hurriedMs(tc, left, 0.3 + 0.7 * rng(), who, rng);
+          if (left > 0) left += tc.inc * 1000;
+        }
+        if (left <= 0) flags++;
+      }
+      return flags / 400;
+    };
+    const one = { min: 1, inc: 0 };
+    expect(lost(1150, 1.25, one, 20)).toBeLessThan(0.1);
+    expect(lost(1150, 1.25, one, 40)).toBeGreaterThan(0.4);
+    expect(lost(2450, 0.85, one, 40)).toBeLessThan(0.03);
+    expect(lost(1150, 1.25, { min: 0.5, inc: 1 }, 60)).toBeLessThan(0.05);
   });
 });
 

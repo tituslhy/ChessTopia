@@ -2,7 +2,7 @@ import { newGame } from "./rules";
 import wasm from "onnxruntime-web/ort-wasm-simd-threaded.wasm?url";
 import { givesUp, offersDraw, takesDraw, think, type Bot, type Thought } from "./bots";
 import { Engine } from "./engine";
-import { MAIA_MODEL, type Maia } from "./maia";
+import { chances, MAIA_LEVELS, MAIA_MODEL, recentFens, tokensOf, type Maia } from "./maia";
 import { PORTRAITS } from "./portraits";
 import maiaScript from "./maia.worker?worker&url";
 
@@ -76,6 +76,22 @@ export async function botMove(
     ...thought,
     sure: legal.length === 1 ? 1 : back ? Math.max(0.9, thought.sure) : thought.sure,
   };
+}
+
+/** How likely the bot thought your last move was, from 0 to 1. */
+export async function botExpected(
+  bot: Bot,
+  startFen: string | undefined,
+  moves: string[],
+): Promise<number> {
+  const last = moves.at(-1);
+  if (!last || !made.maia) return 0.5;
+  const game = newGame(startFen);
+  moves.slice(0, -1).forEach((m) => game.move(m));
+  const legal = game.moves({ verbose: true }).map((m) => m.lan);
+  const level = bot.level || MAIA_LEVELS.max;
+  const scores = await made.maia.ask({ tokens: tokensOf(recentFens(game)), level });
+  return chances(scores, legal, game.turn(), []).get(last) ?? 0.5;
 }
 
 /** Whether the bot resigns instead of making its move. */
