@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 export type Texture = "none" | "wood" | "marble" | "hatch" | "weave" | "scan";
-export type PieceSet = "staunton" | "classic" | "bauhaus" | "pixel" | "token" | "neon";
+export type PieceSet = "staunton" | "classic" | "bauhaus" | "pixel" | "token" | "neon" | "pocket";
 
 export interface Style {
   board: string;
@@ -382,6 +382,7 @@ export const PIECE_SETS: { id: PieceSet; name: string }[] = [
   { id: "pixel", name: "Pixel" },
   { id: "token", name: "Tokens" },
   { id: "neon", name: "Neon" },
+  { id: "pocket", name: "Pocket" },
 ];
 
 const pickOne = <T>(xs: T[], rng: () => number) => xs[Math.floor(rng() * xs.length)];

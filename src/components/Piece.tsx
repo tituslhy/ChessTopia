@@ -365,6 +365,82 @@ function pixel(type: PieceType, tone: Tone): ReactNode {
   );
 }
 
+const POCKET: Record<PieceType, { body: string; lines?: string; glint: string }> = {
+  p: {
+    body: "M15 32C7 25 11 14 22.5 14S38 25 30 32Q38 40 30 40H15Q7 40 15 32Z",
+    glint: "M16 20Q17.5 18 20 17.5",
+  },
+  r: {
+    body: "M10 21Q8 20 8 17V11Q8 8 11 8H13Q16 8 16 11V15H19V11Q19 8 22 8H23Q26 8 26 11V15H29V11Q29 8 32 8H34Q37 8 37 11V17Q37 20 35 21V33Q42 40 34 40H11Q3 40 10 33Z",
+    lines: "M10 21H35M11 34H34",
+    glint: "M11.5 12V16",
+  },
+  n: {
+    body: "M13 32Q1 32 7 21L14 14Q10 2 21 9Q31 1 28 10Q40 14 35 32Q42 40 33 40H12Q3 40 13 32Z",
+    lines: "M25 13Q33 16 32 25M10.5 25L10 26M13 32Q17 32 19 28",
+    glint: "M12 20L16 16",
+  },
+  b: {
+    body: "M11 33Q3 20 20 10A3.5 3.5 0 1 1 25 10Q42 20 34 33Q42 40 30 40H15Q3 40 11 33Z",
+    lines: "M30 14L24 21M11 33Q22.5 37 34 33",
+    glint: "M14 20Q15 17 19 15",
+  },
+  q: {
+    body: "M11 34Q6 28 10 20L6 10Q5 6 9 8L17 14L20.5 6Q22.5 2 24.5 6L28 14L36 8Q40 6 39 10L35 20Q39 28 34 34Q41 40 30 40H15Q4 40 11 34Z",
+    lines: "M10 20Q22.5 17 35 20",
+    glint: "M21 13L22.5 10",
+  },
+  k: {
+    body: "M10 34C1 23 9 10 20 14V11H17Q15 11 15 9Q15 7 17 7H20V5Q20 3 22.5 3Q25 3 25 5V7H28Q30 7 30 9Q30 11 28 11H25V14C36 10 44 23 35 34Q42 40 31 40H14Q3 40 10 34Z",
+    lines: "M10 22Q22.5 16 35 22",
+    glint: "M12 18Q13.5 16 16 16",
+  },
+};
+
+function pocket(type: PieceType, tone: Tone, dark: boolean): ReactNode {
+  const { body, lines, glint } = POCKET[type];
+  const ink = detail(tone, dark);
+  return (
+    <g strokeLinejoin="round" strokeLinecap="round">
+      {dark && <path d={body} fill="none" stroke={tone.shine} strokeWidth="3.5" />}
+      <path d={body} fill={tone.body} stroke={tone.line} strokeWidth="2" />
+      <path d="M13 37Q22.5 38.5 32 37" fill="none" stroke={tone.shade} strokeWidth="2" />
+      <path d={glint} fill="none" stroke={tone.shine} strokeWidth="2" />
+      {lines && <path d={lines} fill="none" stroke={ink} strokeWidth="1.8" />}
+      {type === "n" ? (
+        <>
+          <ellipse cx="20" cy="20" rx="2" ry="2.8" fill={ink} />
+          <ellipse
+            cx="24"
+            cy="24.5"
+            rx="3"
+            ry="1.6"
+            fill={dark ? tone.shine : tone.shade}
+            opacity=".65"
+          />
+        </>
+      ) : (
+        <g transform={type === "p" ? "translate(4.5 3) scale(.8)" : undefined}>
+          {[18, 27].map((x) => (
+            <ellipse key={x} cx={x} cy="27" rx="1.8" ry="2.6" fill={ink} />
+          ))}
+          {[14, 31].map((x) => (
+            <ellipse
+              key={x}
+              cx={x}
+              cy="30"
+              rx="2.3"
+              ry="1.3"
+              fill={dark ? tone.shine : tone.shade}
+              opacity=".65"
+            />
+          ))}
+        </g>
+      )}
+    </g>
+  );
+}
+
 export function draw(
   set: PieceSet,
   type: PieceType,
@@ -376,6 +452,7 @@ export function draw(
   if (set === "neon") return neon(type, tone);
   if (set === "token") return token(type, tone, dark);
   if (set === "bauhaus") return bauhaus(type, tone, dark);
+  if (set === "pocket") return pocket(type, tone, dark);
   if (set === "pixel") return pixel(type, tone);
   return staunton(type, tone, dark, grad);
 }
