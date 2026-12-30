@@ -143,8 +143,15 @@ function mergeRatings(mine: State, theirs: State, gone: Record<string, number>) 
     const together = !p || !q || (x && y && x.r === y.r && x.rd === y.rd);
     const exact = all[odd].was !== undefined && together && all.slice(odd).every(known);
     // Too far apart, or never the same to begin with: add this device's results to theirs.
-    const again = exact ? all.slice(odd) : all.filter((e) => !b.has(e.t) && known(e));
-    let now = exact ? all[odd].was! : theirs.ratings[key];
+    // Unless the level was picked by hand since. Nothing from before that counts any more.
+    const reset = all.findLastIndex((e) => e.set && !undone(e));
+    const anew = !exact && reset >= odd && all.slice(reset).every(known);
+    const again = exact
+      ? all.slice(odd)
+      : anew
+        ? all.slice(reset)
+        : all.filter((e) => !b.has(e.t) && known(e));
+    let now = exact ? all[odd].was! : (anew && all[reset].was) || theirs.ratings[key];
     const redone = new Map<number, RatingEvent>();
     for (const e of again.filter((e) => !undone(e))) {
       const next = after(now, e);

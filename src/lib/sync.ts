@@ -20,9 +20,13 @@ interface Doc {
 }
 
 const URL = "/api/sync";
-/** Quiet time after a change before it's sent, and the least time between two deliveries. */
+/**
+ * How long a change waits before it's sent, and the least time between two rounds
+ * while playing. Vercel's free plan allows 2,000 writes a month, and going over
+ * locks the store for 30 days. Leaving the app sends what's waiting straight away.
+ */
 const CALM = 12_000;
-const APART = 45_000;
+const APART = 240_000;
 
 const squeeze = (text: string) =>
   new Response(new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer();
@@ -143,6 +147,9 @@ const show = (next: SyncPhase) => {
 let running: Promise<void> | null = null;
 let timer = 0;
 let last = 0;
+const soon = () => {
+  timer ||= window.setTimeout(() => void syncNow(), Math.max(CALM, last + APART - Date.now()));
+};
 
 export function syncNow(): Promise<void> {
   return (running ??= (async () => {
@@ -156,14 +163,17 @@ export function syncNow(): Promise<void> {
       show(navigator.onLine ? "problem" : "offline");
     }
     running = null;
+    // Something may have been played while this was on its way.
+    const now = getState();
+    if (phase === "done" && now.welcomed && print(now) !== now.sync?.print) {
+      if (document.visibilityState === "hidden") void syncNow();
+      else soon();
+    }
   })());
 }
 
 /** Only on a host with a store: sync at the start, after results, and when coming back. */
 export function startSyncing() {
-  const soon = (ms: number) => {
-    if (!timer) timer = window.setTimeout(() => void syncNow(), ms);
-  };
   let before = getState();
   const parts = (s: State) => [s.games, s.history, s.puzzles, s.settings, s.style, s.gone];
   subscribe(() => {
@@ -171,14 +181,14 @@ export function startSyncing() {
     const old = parts(before);
     const changed = parts(now).some((p, i) => p !== old[i]);
     before = now;
-    if (changed && !running && phase !== "off" && phase !== "signedout")
-      soon(Math.max(CALM, last + APART - Date.now()));
+    if (changed && !running && phase !== "off" && phase !== "signedout") soon();
   });
   const back = () => Date.now() - last > 5000 && void syncNow();
   window.addEventListener("online", back);
   // Leaving is the moment another device is about to be picked up.
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible" || timer) back();
+    if (document.visibilityState === "visible") back();
+    else if (timer) void syncNow();
   });
   void syncNow();
 }

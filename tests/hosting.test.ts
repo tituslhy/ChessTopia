@@ -5,9 +5,12 @@ import { countTry, waitFor } from "../server/guesses";
 import { isSignedIn, newCookie } from "../server/session";
 import { sync, type Store } from "../server/sync";
 import { merge, totals } from "../src/lib/merge";
+import { strong } from "../server/blob";
 import {
   addCards,
   finishGame,
+  freshStart,
+  ratingPoints,
   recordPuzzle,
   removeCard,
   reviewCard,
@@ -269,6 +272,38 @@ describe("playing on two devices", () => {
     const set = setLevels(both, ["rapid"], 1500, T0 + HOUR);
     const undone = undoLevels(set, ["rapid"], both);
     expect(merge(undone, online(set), null).ratings.rapid).toEqual(both.ratings.rapid);
+  });
+  it("starts fresh at 1500 with only the mistake puzzles", () => {
+    const card = {
+      id: "g1-4",
+      fen: "",
+      moves: [],
+      rating: 1500,
+      themes: [],
+      source: "game" as const,
+    };
+    const old = addCards(run(start(), game(1, "win"), puzzle(2, true)), [
+      { ...card, step: 0, due: 0 },
+    ]);
+    const fresh = freshStart(old, T0 + 9 * HOUR);
+    for (const r of Object.values(fresh.ratings))
+      expect([r.r, r.peak, r.low, r.start, r.games]).toEqual([1500, 1500, 1500, 1500, 0]);
+    expect([fresh.games, fresh.puzzles.days, fresh.puzzles.themes]).toEqual([[], {}, {}]);
+    expect(fresh.puzzles.retry).toEqual(old.puzzles.retry);
+
+    const played = run(fresh, game(10, "win"));
+    const gain = played.ratings.rapid.r - 1500;
+    expect(gain).toBeGreaterThan(15);
+    expect(gain).toBeLessThan(60);
+    expect(ratingPoints(played, "rapid").map((x) => x.r)[0]).toBe(1500);
+    // Old games restored later don't move the new ratings.
+    const back = merge(old, online(played), null);
+    expect(back.games.map((g) => g.id)).toEqual(["g10", "g1"]);
+    expect(back.ratings.rapid.r).toBeCloseTo(played.ratings.rapid.r, 6);
+    expect(back.ratings.rapid.peak).toBe(played.ratings.rapid.peak);
+  });
+  it("writes with the plain version of what it read", () => {
+    expect([strong('W/"abc"'), strong('"abc"')]).toEqual(['"abc"', '"abc"']);
   });
   it("takes the latest answer to a card, and the latest settings", () => {
     const card = { id: "c", fen: "", moves: [], rating: 1500, themes: [], source: "game" as const };

@@ -11,13 +11,16 @@ const exists = () =>
     () => null,
   );
 
+/** Downloads may mark a version as weak (W/"…"). Writing only takes the plain one. */
+export const strong = (etag: string) => etag.replace(/^W\//, "");
+
 /** One private file in Vercel Blob. */
 const blob: Store = {
   async read() {
     const found = await get(FILE, { access, useCache: false });
     if (!found?.stream) return null;
     const body = new Uint8Array(await new Response(found.stream).arrayBuffer());
-    return { body, version: found.blob.etag };
+    return { body, version: strong(found.blob.etag) };
   },
   async write(body, version) {
     try {

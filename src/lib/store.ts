@@ -130,8 +130,9 @@ export interface RatingEvent {
   vs?: [r: number, rd: number];
   score?: number;
   pace?: number;
-  /** Picked by hand. */
+  /** Picked by hand, and how unsure it is if not the usual. */
   set?: true;
+  rd?: number;
   /** The whole rating just before. */
   was?: RatingEntry;
 }

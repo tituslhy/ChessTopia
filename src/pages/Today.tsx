@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { BotFace } from "../components/BotFace";
 import {
   AnalyseButton,
@@ -10,9 +10,18 @@ import {
 import { Delta } from "../components/ui";
 import { BOTS, botById, nearestBot, TEMPERAMENTS } from "../lib/bots";
 import { dailyPuzzle, THEME_LABELS } from "../lib/puzzles";
-import { PICKED_RD, recordPuzzle, type PuzzleLike } from "../lib/results";
+import { freshStart, PICKED_RD, recordPuzzle, type PuzzleLike } from "../lib/results";
 import { go } from "../lib/router";
-import { getState, initialState, setState, streak, strongestPool, useStore } from "../lib/store";
+import { restoreSave } from "../lib/sync";
+import {
+  getState,
+  initialState,
+  setState,
+  streak,
+  strongestPool,
+  useStore,
+  readSave,
+} from "../lib/store";
 import { dayKey, POOL_NAMES, tcLabel } from "../lib/time";
 
 const LEVELS = [
@@ -23,6 +32,8 @@ const LEVELS = [
 ];
 
 function Welcome() {
+  const file = useRef<HTMLInputElement>(null);
+  const [wrong, setWrong] = useState(false);
   return (
     <section className="panel welcome">
       <h1>How strong are you right now?</h1>
@@ -51,11 +62,30 @@ function Welcome() {
         ))}
       </div>
       <p>
-        Played here before?{" "}
+        Played before and saved a backup?{" "}
+        <button className="link" onClick={() => file.current?.click()}>
+          Start fresh at 1500 with only its mistake puzzles
+        </button>{" "}
+        or{" "}
         <button className="link" onClick={() => go("style")}>
-          Restore a backup
+          restore everything
         </button>
+        .
       </p>
+      <input
+        ref={file}
+        type="file"
+        accept="application/json,.json"
+        hidden
+        onChange={async (e) => {
+          const f = e.target.files?.[0];
+          e.target.value = "";
+          const old = f && readSave(await f.text());
+          if (old) restoreSave(freshStart(old));
+          else if (f) setWrong(true);
+        }}
+      />
+      {wrong && <p role="alert">That file isn't a ChessTopia backup. Nothing was changed.</p>}
     </section>
   );
 }

@@ -14,6 +14,7 @@ import {
   type RatingKey,
   type RetryCard,
   type State,
+  initialState,
 } from "./store";
 
 /** Bots don't have good and bad days, so their ratings carry little uncertainty. */
@@ -32,7 +33,7 @@ export const currentRating = (s: State, key: RatingKey, now = Date.now()) =>
 export function after(was: RatingEntry, e: RatingEvent): RatingEntry {
   if (e.set)
     return {
-      ...newRating(e.r, PICKED_RD),
+      ...newRating(e.r, e.rd ?? PICKED_RD),
       ...{ at: e.t, since: e.t, games: was.games, start: e.r, peak: e.r, low: e.r },
     };
   const before = rested(was, e.t);
@@ -152,6 +153,34 @@ export function setLevels(s: State, keys: RatingKey[], level: number, now = Date
   const ratings = { ...s.ratings };
   for (const e of marks) ratings[e.key] = after(e.was!, e);
   return { ...s, ratings, history: trimHistory([...s.history, ...marks]) };
+}
+
+/** Low enough for an even win or loss to move about 30 points, high enough to climb quickly. */
+const FRESH_RD = 110;
+
+/**
+ * Every rating at 1500, with no games or statistics. From an old save come only the
+ * mistake puzzles, which puzzles were already shown, the look and the settings.
+ */
+export function freshStart(old: State, now = Date.now()): State {
+  const s = initialState(1500, FRESH_RD);
+  const keys = Object.keys(s.ratings) as RatingKey[];
+  // On file as levels picked by hand, so older results restored later don't move them.
+  const marks = keys.map((key): RatingEvent => ({
+    ...{ t: now, key, r: 1500, set: true, rd: FRESH_RD },
+    was: s.ratings[key],
+  }));
+  return {
+    ...s,
+    welcomed: true,
+    ratings: Object.fromEntries(marks.map((e) => [e.key, after(e.was!, e)])) as State["ratings"],
+    history: marks,
+    puzzles: { ...s.puzzles, retry: old.puzzles.retry, seen: old.puzzles.seen },
+    lastSetup: old.lastSetup,
+    settings: old.settings,
+    style: old.style,
+    prefsAt: now,
+  };
 }
 
 /** One rating's chart: where it began, then every result. Only the latest `most` are kept. */

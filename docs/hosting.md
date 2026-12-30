@@ -7,16 +7,19 @@
 
 ## Steps
 
-1. Create a Vercel project from this repository. The settings come from `vercel.json`.
-2. Settings, Environment Variables: add `SITE_PASSWORD`, marked sensitive.
+1. Get the branch with the login online first: merge it into `main`, or set the project's Production Branch to it **before** the first production deployment. Vercel publishes `main` by default, and a branch without `proxy.ts` has no login at all. Leave Vercel's Deployment Protection for previews on for the same reason.
+2. Create a Vercel project from this repository. The settings come from `vercel.json`. In Settings, Environment Variables, add `SITE_PASSWORD`, marked sensitive.
 3. Storage: create a **private** Blob store and connect it to the project. Without one, the app works but doesn't sync.
 4. Firewall: add a rate limit for the path `/login`, 10 requests per minute per IP. The app slows down guessing too, but each server copy counts for itself.
 5. Deploy, and check in a private window that `/`, `/sw.js` and `/api/sync` give nothing away.
-6. In the app you've been using: Style, Save a backup. Online: sign in, Style, Restore a backup. Other devices only need to sign in.
+6. In the app you've been using: Style, Save a backup, and keep that file. Online: sign in and, on the first page, choose "Start fresh at 1500 with only its mistake puzzles" and pick the file. Or choose "restore everything" to carry on with the old games and ratings. Other devices only need to sign in.
+7. Play one more game and check that it shows up on the second device. The first save only creates the file. The second one tests that it can be updated.
+
+From then on, play at the online address on the laptop too. The copy on `localhost:5173` never syncs.
 
 ## Cost
 
-Within Vercel's free Hobby plan: 1 GB of storage and 2,000 writes a month. The app writes at most about once every 45 seconds while you play. Past the limit, syncing stops until it's reset, and everything stays saved on the device.
+Within Vercel's free Hobby plan: 1 GB of storage and 2,000 writes a month. While you play, the app writes at most once every 4 minutes, plus once when you leave it. That's 15 an hour, or about 4 hours a day before the limit comes close. Going over it locks the store for 30 days. Syncing stops for that time, and everything stays saved on each device.
 
 ## Trying it on this computer
 
