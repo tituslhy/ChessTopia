@@ -953,117 +953,353 @@ progress::-moz-progress-bar {
   border-radius: 24%;
 }
 
-/* ── Picking a game ─────────────────────────────────── */
-.setup {
-  display: grid;
-  gap: 16px;
+/* ── The same table before, during and after a game ───── */
+main:has(.match) {
+  padding-block: 10px calc(var(--nav) + 16px);
 }
-.roster {
+.match {
+  --pad: 12px;
   display: grid;
   gap: 12px;
-  min-width: 0;
+  max-width: 620px;
+  margin: auto;
 }
-.bots {
+.match .stage {
+  gap: 6px;
+}
+.match .board-frame {
+  padding: 0;
+  background: none;
+}
+.match .board {
+  border-radius: 8px;
+}
+.position {
+  position: relative;
+}
+.position .evalbar {
+  position: absolute;
+}
+.match > .panel {
   display: flex;
-  gap: 20px;
-  overflow-x: auto;
-  scroll-padding-inline: 4px;
-  scroll-snap-type: x proximity;
-  padding: 4px;
-  margin: -4px;
-  scrollbar-width: none;
+  flex-direction: column;
+  padding: var(--pad);
+  gap: 14px;
 }
-.tier {
+.match > .panel > * {
+  flex-shrink: 0;
+}
+.seat,
+.identity,
+.clock,
+.self,
+.taken,
+.config h1,
+.opponent strong,
+.settings-link,
+.match-heading,
+.playback {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.seat {
+  height: 40px;
+}
+.seat .bot-face,
+.self {
+  height: 100%;
+  width: auto;
+  aspect-ratio: 1;
+}
+.self {
+  justify-content: center;
+  border-radius: 24%;
+  background: var(--raised);
+  color: var(--soft);
+}
+.self .icon {
+  width: 68%;
+  height: 68%;
+}
+.who {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.2;
+}
+.identity {
+  gap: 6px;
+  font-weight: 500;
+  color: var(--soft);
+  font-size: 0.875rem;
+}
+.identity strong {
+  font-size: 1rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--ink);
+  letter-spacing: -0.02em;
+}
+.identity small {
+  font-size: 0.625rem;
+  font-weight: 750;
+  letter-spacing: 0.05em;
+  background: var(--tint);
+  color: var(--accent);
+  padding: 3px 5px;
+  border-radius: 5px;
+}
+.taken {
+  gap: 0;
+  height: 18px;
+}
+.taken i {
+  flex: 0 1 17px;
+  min-width: 0;
+  margin-right: -6px;
+}
+.taken svg {
+  display: block;
+  width: 17px;
+  height: 17px;
+}
+.taken i.gap {
+  margin-left: 4px;
+}
+.taken small {
+  margin-left: 12px;
+  font-weight: 650;
+}
+.clock {
+  padding: 5px 10px;
+  border-radius: 9px;
+  font: 750 1.15rem/1.3 var(--display);
+  font-variant-numeric: tabular-nums;
+  background: var(--raised);
+}
+.clock .icon {
+  width: 1em;
+  height: 1em;
+  opacity: 0.8;
+}
+.clock.running {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.clock.low {
+  background: var(--bad);
+  color: var(--bg);
+}
+
+/* ── Picking a game ─────────────────────────────────── */
+.match .config {
+  justify-content: space-between;
+}
+.config h1 {
+  font-size: 1.65rem;
+  letter-spacing: -0.035em;
+  gap: 12px;
+}
+.config h1 .icon {
+  width: 1em;
+  height: 1em;
+  color: var(--accent);
+}
+.opponent {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 16px;
+  border-radius: 15px;
+  background: linear-gradient(110deg, var(--tint), transparent), var(--raised);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.opponent .bot-face {
+  position: absolute;
+  z-index: -1;
+  right: -2%;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 46%;
+  height: auto;
+  mask-image: linear-gradient(to right, transparent 7%, var(--ink) 36%);
+}
+.opponent > div {
+  width: 65%;
+}
+.opponent h2 {
+  letter-spacing: -0.035em;
+  font-size: 1.55rem;
+}
+.opponent strong {
+  gap: 4px;
+  margin-top: 3px;
+  font-size: 0.875rem;
+}
+.opponent p {
+  font-size: 0.875rem;
+  line-height: 1.3;
+  margin: 5px 0 10px;
+}
+.opponent .quiet {
+  font-size: 0.875rem;
+  padding: 6px 12px;
+  min-height: 36px;
+  background: var(--tint);
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--line));
+}
+.opponent .quiet .icon,
+.time-choice .icon:last-child {
+  width: 1em;
+}
+.choice {
   display: grid;
   gap: 8px;
-  align-content: start;
+}
+.time-choice {
+  justify-content: start;
+}
+.time-choice .icon:first-child {
+  color: var(--accent);
+}
+#time-pool {
+  margin-left: auto;
+  color: var(--soft);
+  font-size: 0.9rem;
+}
+.choice .chip {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding-inline: 6px;
+  font-size: 0.9rem;
+}
+.choice i {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1px solid var(--soft);
+}
+.white-side {
+  background: var(--thumb);
+}
+.black-side {
+  background: var(--thumb);
+  filter: invert(1);
+}
+.settings-link {
+  border-top: 1px solid var(--line);
+  min-height: 44px;
+  padding-top: 8px;
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+.settings-link .icon {
+  color: var(--soft);
+}
+.settings-link .icon:last-child {
+  margin-left: auto;
+}
+.start {
+  position: sticky;
+  bottom: calc(-1 * var(--pad));
+  padding: 10px var(--pad) var(--pad);
+  margin: -6px calc(-1 * var(--pad)) calc(-1 * var(--pad));
+  border-radius: 0 0 21px 21px;
+  background: var(--surface);
+  z-index: 3;
+}
+.start .configure {
+  display: none;
+}
+.start .primary {
+  width: 100%;
+  padding-inline: 6px;
+}
+.start span {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.odds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  color: var(--soft);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+dialog:has(.bots) {
+  width: min(560px, 94vw);
+}
+.dialog-content:has(.bots) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.bots,
+.tier,
+.peers {
+  display: grid;
+  gap: 12px;
 }
 .tier h2 {
-  position: sticky;
-  left: 4px;
-  justify-self: start;
-  font-size: 1rem;
+  font: 650 1rem var(--body);
   color: var(--soft);
 }
 .tier > div {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
-.peers {
-  display: grid;
-  gap: 8px;
+.bot,
+.peers button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 4px;
+  background: var(--raised);
+  border-radius: 12px;
+  padding: 12px 4px;
   font-size: 0.875rem;
   color: var(--soft);
+  border: 2px solid transparent;
 }
-.peers div {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 6px;
-}
-.peers button {
-  display: grid;
-  justify-items: center;
-  gap: 4px;
-  min-width: 60px;
-  padding: 4px;
-  border-radius: 14px;
-  font-size: 0.75rem;
-  color: var(--soft);
-}
-.peers button[aria-pressed="true"] {
-  color: var(--ink);
-  background: var(--raised);
-  box-shadow: 0 0 0 2px var(--accent);
-}
-.bot {
-  flex: 0 0 104px;
-  scroll-snap-align: start;
-  display: grid;
-  gap: 4px;
-  align-content: start;
-  padding: 8px;
-  border-radius: var(--r);
-  background: var(--surface);
-}
-.bot .bot-face {
-  width: 100%;
-  height: auto;
+.bot:hover,
+.peers button:hover {
+  border-color: var(--soft);
 }
 .bot strong {
   font-size: 1rem;
+  color: var(--ink);
   line-height: 1.15;
 }
-.bot span {
-  font-size: 0.875rem;
-  font-variant-numeric: tabular-nums;
-  color: var(--soft);
-}
-.bot span small {
+.bot span small,
+.bot em {
   display: block;
-  font-size: 0.75rem;
+  font-size: 0.8rem;
 }
-.bot span em {
-  display: block;
+.bot em,
+.bot[aria-pressed="true"] strong {
   color: var(--accent);
-  font-weight: 650;
 }
-.bot[aria-pressed="true"] {
-  background: var(--raised);
-  box-shadow: 0 0 0 3px var(--accent);
+.bot[aria-pressed="true"],
+.peers button[aria-pressed="true"] {
+  border-color: var(--accent);
 }
-.chosen {
+.peers > div {
   display: flex;
-  gap: 14px;
-  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
 }
-.chosen h2 {
-  font-size: 1.5rem;
+.peers button {
+  flex: 1;
+  padding: 6px;
 }
 .plan {
+  font-size: 0.9rem;
   color: var(--soft);
-}
-.plan strong {
-  color: var(--ink);
 }
 .clocks {
   display: grid;
@@ -1075,100 +1311,18 @@ progress::-moz-progress-bar {
   gap: 6px;
   align-items: center;
 }
+.clocks .chip {
+  font-size: 0.875rem;
+  padding-inline: clamp(4px, 5vw - 14px, 12px);
+}
 .clocks span {
-  flex: 0 0 86px;
+  flex: 0 0 82px;
   color: var(--soft);
   font-size: 0.925rem;
 }
 .sliders {
   display: grid;
   gap: 8px;
-}
-.mode {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-.mode button {
-  display: grid;
-  gap: 2px;
-  align-content: start;
-  padding: 12px;
-  border-radius: 11px;
-  background: var(--raised);
-}
-.mode span {
-  font-size: 0.875rem;
-  color: var(--soft);
-}
-.mode button[aria-pressed="true"] {
-  box-shadow: 0 0 0 3px var(--accent);
-}
-.start {
-  display: grid;
-  gap: 8px;
-  position: sticky;
-  bottom: var(--nav);
-  margin: 0 -16px -16px;
-  padding: 12px 16px;
-  background: var(--surface);
-  border-radius: 0 0 21px 21px;
-  z-index: 3;
-}
-.odds {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 2px 12px;
-  font-size: 0.925rem;
-  color: var(--soft);
-  font-variant-numeric: tabular-nums;
-}
-
-/* ── In a game ──────────────────────────────────────── */
-.seat {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 46px;
-}
-.who {
-  flex: 1;
-  min-width: 0;
-  line-height: 1.25;
-}
-.taken {
-  display: flex;
-  align-items: center;
-  height: 20px;
-}
-.taken i {
-  width: 18px;
-  height: 18px;
-  margin-right: -7px;
-}
-.taken i.gap {
-  margin-left: 7px;
-}
-.taken small {
-  margin-left: 12px;
-}
-.clock {
-  padding: 4px 12px;
-  border-radius: 9px;
-  font: 700 1.5rem/1.3 var(--display);
-  font-variant-numeric: tabular-nums;
-  background: var(--surface);
-  color: var(--soft);
-}
-.active .clock {
-  background: var(--ink);
-  color: var(--bg);
-}
-.clock.low,
-.active .clock.low {
-  background: var(--bad);
-  color: var(--bg);
 }
 .evalbar {
   position: relative;
@@ -1338,26 +1492,6 @@ progress::-moz-progress-bar {
   text-overflow: ellipsis;
   color: var(--soft);
 }
-.options summary {
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-  font-weight: 600;
-  cursor: pointer;
-}
-.options summary::after {
-  content: "";
-  width: 8px;
-  height: 8px;
-  margin: -4px 6px 0 auto;
-  border: solid var(--soft);
-  border-width: 0 2px 2px 0;
-  transform: rotate(45deg);
-}
-.options[open] summary::after {
-  margin-top: 4px;
-  transform: rotate(225deg);
-}
 .controls {
   display: flex;
   flex-wrap: wrap;
@@ -1379,12 +1513,13 @@ progress::-moz-progress-bar {
     flex-wrap: nowrap;
     gap: 0;
     height: var(--nav);
-    padding-bottom: env(safe-area-inset-bottom);
+    padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
     background: var(--surface);
     border-top: 1px solid var(--line);
   }
-  .controls .quiet {
+  .game .controls .quiet {
     flex: 1 1 0;
+    min-width: 44px;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -1445,29 +1580,348 @@ progress::-moz-progress-bar {
   margin: 8px 0;
   color: var(--soft);
 }
+/* ── The game panel ─────────────────────────────────── */
+.match-heading h1 {
+  font-size: 1.1rem;
+}
+.match-heading span {
+  margin-left: auto;
+  color: var(--soft);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.chat {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: linear-gradient(110deg, var(--tint), transparent), var(--raised);
+  border-radius: 14px;
+  padding: 12px;
+}
+.chat .bot-face {
+  flex: none;
+}
+.chat > div {
+  max-height: 130px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.bubble {
+  font-size: 0.95rem;
+  line-height: 1.35;
+  font-weight: 550;
+  padding: 9px 12px;
+  border-radius: 4px 13px 13px;
+  background: var(--surface);
+  animation: pop 0.22s ease-out;
+}
+.bubble + .bubble {
+  margin-top: 6px;
+}
+.game .moves {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  gap: 0;
+  min-height: 110px;
+  max-height: none;
+  flex: 1 1 0;
+  background: var(--chrome);
+  border-radius: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.game .moves li {
+  padding: 2px 4px;
+}
+.game .moves li:nth-child(4n + 1),
+.game .moves li:nth-child(4n + 2) {
+  background: var(--surface);
+}
+.game .moves button {
+  flex: 1;
+}
+.game .moves button:focus-visible {
+  outline-offset: -3px;
+}
+.game .moves [aria-current],
+.game .moves button:hover {
+  background: var(--tint);
+  color: var(--accent);
+}
+.playback {
+  justify-content: space-between;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+@media (min-width: 760px) {
+  .game .controls .quiet {
+    font-size: 0.9rem;
+    gap: 6px;
+    padding-inline: 9px;
+  }
+}
+.game .controls .quiet.danger {
+  background: var(--bad);
+  color: var(--bg);
+}
 .verdict {
-  justify-items: center;
+  align-items: center;
+  justify-content: safe center;
   text-align: center;
-  padding: 24px 16px;
+}
+.outcome,
+.farewell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.farewell {
+  order: -1;
+}
+.verdict .bubble {
+  background: var(--raised);
+  border-radius: 14px;
 }
 .verdict h1 {
   font-size: 2.4rem;
+  letter-spacing: -0.04em;
 }
-.verdict > p:not(.big-rating) {
-  color: var(--soft);
-}
-.verdict > p.peak {
+.verdict .peak {
   color: var(--accent);
   font-weight: 600;
 }
-.verdict .big {
-  width: 100%;
-}
+.verdict .big,
 .verdict .row {
   width: 100%;
 }
 .verdict .row .quiet {
   flex: 1 1 140px;
+}
+@media (width < 860px) {
+  .outcome,
+  .farewell {
+    flex-direction: row;
+    width: 100%;
+    justify-content: space-between;
+    text-align: left;
+  }
+  .farewell {
+    order: 0;
+    justify-content: start;
+  }
+  .match .verdict {
+    gap: 10px;
+  }
+  .verdict h1,
+  .verdict .big-rating {
+    font-size: 1.65rem;
+  }
+  .verdict .big-rating {
+    text-align: right;
+  }
+  .verdict .primary {
+    min-height: 48px;
+  }
+  .match .config h1 {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .match .config {
+    gap: 12px;
+  }
+  .opponent {
+    padding: 8px 12px;
+  }
+  .opponent h2 {
+    font-size: 1.25rem;
+  }
+  .opponent p {
+    font-size: 0.8125rem;
+    line-height: 1.22;
+    margin: 2px 0 4px;
+  }
+  .opponent .quiet {
+    min-height: 44px;
+  }
+  .config :is(.choice, .toggle, .settings-link, .link) {
+    scroll-margin-bottom: 76px;
+  }
+  .farewell .bot-face {
+    width: 48px;
+    height: 48px;
+  }
+  .start {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    bottom: var(--nav);
+  }
+  .start .configure {
+    display: flex;
+    background: var(--raised);
+    border: 1px solid var(--line);
+  }
+  .start .big {
+    min-height: 48px;
+    font-size: 1rem;
+    gap: 6px;
+  }
+  .position .evalbar {
+    inset: calc(100% + 52px) 0 auto;
+  }
+  .stage:has(.evalbar) {
+    padding-bottom: 24px;
+  }
+  .match .game {
+    gap: 8px;
+  }
+  .game .moves {
+    flex-basis: 145px;
+  }
+  .chat {
+    padding: 8px;
+    gap: 8px;
+  }
+  .chat .bot-face {
+    width: 52px;
+    height: 52px;
+  }
+  .chat > div {
+    max-height: 78px;
+  }
+  .bubble {
+    font-size: 0.875rem;
+    padding: 7px 9px;
+  }
+}
+@media (width < 860px) and (max-height: 800px) {
+  .match {
+    --pad: 8px;
+    gap: 8px;
+  }
+  .match .stage {
+    gap: 4px;
+  }
+  .seat {
+    height: 36px;
+  }
+  .opponent {
+    padding: 7px 10px;
+  }
+  .opponent h2 {
+    font-size: 1.075rem;
+  }
+  .opponent strong {
+    font-size: 0.8rem;
+    margin-top: 0;
+  }
+  .opponent p {
+    font-size: 0.75rem;
+    margin: 2px 0;
+  }
+  .opponent .quiet {
+    padding: 0;
+    margin: -10px 0;
+    background: none;
+    border: 0;
+    font-size: 0.8rem;
+    color: var(--accent);
+  }
+  .opponent .quiet:focus-visible {
+    outline-offset: -5px;
+  }
+  .start {
+    padding-top: 6px;
+  }
+  .start .big {
+    font-size: 0.94rem;
+  }
+  .start span {
+    font-size: 0.8rem;
+  }
+  .position .evalbar {
+    top: calc(100% + 44px);
+  }
+}
+@media (min-width: 860px) {
+  main:has(.match) {
+    --space: clamp(20px, 3.6dvh, 36px);
+    padding: var(--space) 40px;
+  }
+  .match {
+    --pad: clamp(20px, 1.85vw, 28px);
+    --gap: clamp(24px, 2.8vw, 46px);
+    --panel: clamp(350px, 31vw, 418px);
+    --size: min(
+      680px,
+      max(420px, 100dvh - var(--bar) - 2 * var(--space) - 110px),
+      100% - var(--gap) - var(--panel)
+    );
+    max-width: none;
+    grid-template-columns: var(--size) var(--panel);
+    gap: var(--gap);
+    justify-content: center;
+  }
+  .match .stage {
+    gap: 10px;
+  }
+  .seat {
+    height: 44px;
+    gap: 12px;
+  }
+  .identity {
+    font-size: 1rem;
+    gap: 9px;
+  }
+  .identity strong {
+    font-size: 1.125rem;
+  }
+  .clock {
+    font-size: 1.4rem;
+    padding: 7px 14px;
+  }
+  .position .evalbar {
+    inset: 0 calc(100% + 8px) 0 auto;
+    width: 26px;
+  }
+  /* Only the board and its two seats determine the row height. */
+  .match > .panel {
+    height: 0;
+    min-height: 100%;
+    overflow: auto;
+    scrollbar-width: thin;
+    scroll-padding-bottom: 88px;
+  }
+  .game .match-heading {
+    margin-top: -6px;
+  }
+  .match .game {
+    gap: clamp(12px, 2vh, 20px);
+  }
+  .game .moves {
+    min-height: 96px;
+  }
+  /* With helpers on there are two rows: helpers above, leaving the game below. */
+  .game .controls:has(> :nth-child(5)) .quiet:nth-last-child(-n + 2) {
+    flex-basis: 40%;
+  }
+  /* If a tip makes the panel too tall, the rest scrolls and these stay in reach. */
+  .game .controls {
+    position: sticky;
+    bottom: 10px;
+    z-index: 1;
+    background: var(--surface);
+    box-shadow: 0 0 0 10px var(--surface);
+  }
+}
+@media (min-width: 860px) and (max-height: 850px) {
+  .game .note {
+    padding: 14px 16px;
+  }
 }
 .big-rating {
   font-size: 2.4rem;
@@ -1483,88 +1937,12 @@ progress::-moz-progress-bar {
   font: 500 0.925rem var(--body);
 }
 
-/* Banter: under the bot's name on a phone, beside its portrait on a laptop. */
-.bubble {
-  width: fit-content;
-  max-width: 100%;
-  padding: 7px 12px;
-  border-radius: 4px 13px 13px 13px;
-  background: var(--ink);
-  color: var(--bg);
-  font-size: 0.95rem;
-  line-height: 1.3;
-  font-weight: 550;
-  animation: pop 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.2);
-}
-.bubble.below {
-  border-radius: 13px;
-}
-.verdict > p.bubble {
-  color: var(--bg);
-}
-/* On phones the bot says it next to its face, as it does during the game. */
-@media (max-width: 859px) {
-  .verdict > p.bubble {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-}
 @keyframes pop {
   from {
     opacity: 0;
     transform: translateY(6px) scale(0.94);
   }
 }
-/* On phones the space is always held, so the board never jumps mid-move. */
-.seat.chatty {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  grid-template-rows: 46px 46px;
-  row-gap: 4px;
-}
-.seat.chatty .bubble {
-  grid-column: 1 / -1;
-  align-self: center;
-  padding: 5px 12px;
-  font-size: 0.9rem;
-}
-.chat {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-@media (min-width: 860px) {
-  .seat.chatty {
-    display: flex;
-  }
-  .seat.chatty .bubble {
-    display: none;
-  }
-  .chat {
-    position: static;
-    display: flex;
-    align-items: flex-start;
-    gap: 14px;
-    width: auto;
-    height: 168px;
-    overflow: hidden;
-    clip-path: none;
-  }
-  .chat > div {
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-end;
-    gap: 6px;
-    max-height: 100%;
-    min-width: 0;
-  }
-}
-
 /* ── Puzzles ────────────────────────────────────────── */
 .tabs {
   margin-bottom: 12px;
@@ -1978,12 +2356,6 @@ tr.none {
   .evalbar.flipped:not(.white-up) span {
     inset: auto 0 4px;
   }
-  .split.game {
-    grid-template-columns: minmax(0, min(60vw, calc(100dvh - var(--bar) - 190px))) minmax(
-        320px,
-        1fr
-      );
-  }
   .split:has(.stepper) {
     grid-template-columns: minmax(0, min(60vw, calc(100dvh - var(--bar) - 130px))) minmax(
         320px,
@@ -2004,30 +2376,6 @@ tr.none {
   }
   h1 {
     font-size: 2.1rem;
-  }
-  .setup {
-    grid-template-columns: minmax(0, 1fr) 420px;
-    gap: 28px;
-    align-items: start;
-  }
-  .bots {
-    display: grid;
-    overflow: visible;
-  }
-  .tier > div {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
-  }
-  .config {
-    position: sticky;
-    top: 28px;
-    max-height: calc(100dvh - var(--bar) - 56px);
-    overflow: auto;
-  }
-  .start {
-    bottom: -20px;
-    margin: 0 -20px -20px;
-    padding: 14px 20px 20px;
   }
   .moves {
     display: grid;

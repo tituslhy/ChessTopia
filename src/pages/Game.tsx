@@ -1,11 +1,11 @@
 import { newGame, squaresOf } from "../lib/rules";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { EngineLines, EvalBar } from "../components/Analysis";
 import { Board, isRightClick, type Arrow, type Mark } from "../components/Board";
 import { BotFace } from "../components/BotFace";
 import { Piece, type PieceType } from "../components/Piece";
-import { Delta, Icon, signed } from "../components/ui";
-import { botById } from "../lib/bots";
+import { Dialog, Delta, Icon, signed } from "../components/ui";
+import { botById, type Bot } from "../lib/bots";
 import { GradeIcon } from "../components/Grade";
 import { ChatToggle, Helpers } from "../components/Helpers";
 import { stakes } from "../lib/rating";
@@ -18,10 +18,12 @@ import {
   setState,
   useStore,
   type Assists,
+  type GameSetup,
+  type Side,
   type GameRecord,
   type LiveGame,
 } from "../lib/store";
-import { clockText, lowMs, tcLabel } from "../lib/time";
+import { POOL_NAMES, poolFor, clockText, lowMs, tcLabel } from "../lib/time";
 import { lineFor } from "../lib/banter";
 import { useLookBack } from "../lib/useLookBack";
 import { useChat } from "../lib/useChat";
@@ -57,50 +59,171 @@ function useCaptures(fen: string, startFen?: string) {
 }
 
 function Seat({
-  name,
-  note,
-  face,
+  bot,
+  rating,
   taken,
   takenColor,
   lead,
-  clock,
+  ms,
   active,
   low,
-  says,
 }: {
-  name: string;
-  note: string;
-  face?: React.ReactNode;
+  bot?: Bot;
+  rating: number;
   taken: PieceType[];
-  takenColor: "w" | "b";
+  takenColor: Side;
   lead: number;
-  clock: string | null;
+  ms: number | null;
   active: boolean;
   low: boolean;
-  /** The bot's latest line, on phones. Null keeps the space; undefined means no chat. */
-  says?: string | null;
 }) {
   const style = useStore((s) => s.style);
   return (
-    <div className={`seat${active ? " active" : ""}${says !== undefined ? " chatty" : ""}`}>
-      {face}
-      <div className="who">
-        <strong>{name}</strong> <small>{note}</small>
-        <div className="taken">
-          {taken.map((t, i) => (
-            <i key={i} className={i > 0 && taken[i - 1] !== t ? "gap" : ""}>
-              <Piece type={t} color={takenColor} set={style.pieces} finish={style.finish} />
-            </i>
-          ))}
-          {lead > 0 && <small>+{lead}</small>}
-        </div>
-      </div>
-      {clock && <time className={`clock${low ? " low" : ""}`}>{clock}</time>}
-      {says && (
-        <p key={says} className="bubble" aria-hidden="true">
-          {says}
-        </p>
+    <div className="seat">
+      {bot ? (
+        <BotFace bot={bot} size={44} />
+      ) : (
+        <span className="self">
+          <Icon name="user" />
+        </span>
       )}
+      <div className="who">
+        <div className="identity">
+          <strong>{bot?.name ?? "You"}</strong>
+          <span>{rating}</span>
+          {bot && <small>BOT</small>}
+        </div>
+        {(taken.length > 0 || lead > 0) && (
+          <div className="taken">
+            {taken.map((t, i) => (
+              <i key={i} className={i > 0 && taken[i - 1] !== t ? "gap" : ""}>
+                <Piece type={t} color={takenColor} set={style.pieces} finish={style.finish} />
+              </i>
+            ))}
+            {lead > 0 && <small>+{lead}</small>}
+          </div>
+        )}
+      </div>
+      {ms !== null && (
+        <time className={`clock${active ? " running" : ""}${low ? " low" : ""}`}>
+          <Icon name="timer" />
+          {clockText(ms)}
+        </time>
+      )}
+    </div>
+  );
+}
+
+export function GameFrame({
+  setup,
+  fen,
+  startFen,
+  rating,
+  spin = false,
+  clocks,
+  running,
+  board,
+  evaluation,
+  children,
+  onReturn,
+}: {
+  setup: GameSetup;
+  fen: string;
+  startFen?: string;
+  rating: number;
+  spin?: boolean;
+  clocks?: LiveGame["clocks"];
+  running?: Side;
+  board: ReactNode;
+  evaluation?: ReactNode;
+  children: ReactNode;
+  onReturn?: () => void;
+}) {
+  const taken = useCaptures(fen, startFen);
+  const bot = botById(setup.botId);
+  const seat = (mine: boolean) => {
+    const other = setup.color === "w" ? "b" : "w";
+    const side = mine ? setup.color : other;
+    const ms = setup.tc ? (clocks?.[side] ?? setup.tc.min * 60000) : null;
+    return (
+      <Seat
+        bot={mine ? undefined : bot}
+        rating={mine ? rating : bot.rating}
+        taken={taken[side]}
+        takenColor={mine ? other : setup.color}
+        lead={side === "w" ? taken.lead : -taken.lead}
+        ms={ms}
+        active={running === side}
+        low={ms !== null && ms < lowMs(setup.tc)}
+      />
+    );
+  };
+  return (
+    <div className="match">
+      <div
+        className="stage"
+        onPointerDown={(e) => {
+          if (!isRightClick(e)) onReturn?.();
+        }}
+      >
+        {seat(spin)}
+        <div className="position">
+          {board}
+          {evaluation}
+        </div>
+        {seat(!spin)}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function Playback({
+  ply,
+  total,
+  goTo,
+}: {
+  ply: number;
+  total: number;
+  goTo: (ply: number) => void;
+}) {
+  return (
+    <div className="playback" role="group" aria-label="Move through the game">
+      <button
+        className="icon-button"
+        aria-label="First position"
+        disabled={!ply}
+        onClick={() => goTo(0)}
+      >
+        <Icon name="first" />
+      </button>
+      <button
+        className="icon-button"
+        aria-label="Previous move"
+        disabled={!ply}
+        onClick={() => goTo(ply - 1)}
+      >
+        <Icon name="back" />
+      </button>
+      <span>
+        {ply} / {total}
+      </span>
+      <button
+        className="icon-button"
+        aria-label="Next move"
+        disabled={ply === total}
+        onClick={() => goTo(ply + 1)}
+      >
+        <Icon name="next" />
+      </button>
+      <button
+        className="icon-button"
+        aria-label="Latest position"
+        disabled={ply === total}
+        onClick={() => goTo(total)}
+      >
+        <Icon name="last" />
+      </button>
     </div>
   );
 }
@@ -180,7 +303,11 @@ export function GameScreen({
   const [dismissed, setDismissed] = useState(-1);
   const flipped = (live.color === "b") !== spin;
   const sans = useMemo(() => sanList(live.startFen, live.moves), [live.startFen, live.moves]);
-  const taken = useCaptures(fens[ply], live.startFen);
+  const [options, setOptions] = useState(false);
+  const chat = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (chat.current) chat.current.scrollTop = chat.current.scrollHeight;
+  }, [messages]);
   const rating = useStore((s) => Math.round(s.ratings[ratingKey(live)].r));
   const cost = useStore(
     (s) => stakes(currentRating(s, ratingKey(live)), { r: g.bot.rating, rd: BOT_RD }).loss,
@@ -228,56 +355,55 @@ export function GameScreen({
     setState((s) =>
       s.live ? { ...s, live: { ...s.live, assists: { ...s.live.assists, [key]: on } } } : s,
     );
-  const clock = (side: "w" | "b") => (live.tc ? clockText(g.left(side)) : null);
-  const seat = (side: "w" | "b") => {
-    const isMe = side === live.color;
-    return (
-      <Seat
-        key={side}
-        name={isMe ? "You" : g.bot.name}
-        note={isMe ? `${live.rated ? rating : "practice"}` : `${g.bot.rating}`}
-        face={isMe ? undefined : <BotFace bot={g.bot} size={44} />}
-        taken={taken[side]}
-        takenColor={side === "w" ? "b" : "w"}
-        lead={side === "w" ? taken.lead : -taken.lead}
-        clock={clock(side)}
-        active={g.turn === side}
-        says={isMe || !chatOn ? undefined : (messages.at(-1)?.text ?? null)}
-        low={live.tc !== null && g.left(side) < lowMs(live.tc)}
-      />
-    );
-  };
   const showSlip = !leaving && g.slip && dismissed !== g.slip.ply && !browsing;
 
   return (
-    <div className="split game">
-      <div
-        className="stage"
-        onPointerDown={(e) => browsing && !isRightClick(e) && goTo(live.moves.length)}
-      >
-        {seat(flipped ? "w" : "b")}
-        <div className="board-row">
-          {assists?.evalBar && <EvalBar score={insight?.score} flipped={flipped} />}
-          <Board
-            fen={fens[ply]}
-            flipped={flipped}
-            movable={browsing ? null : live.color}
-            onMove={g.push}
-            premoves={!browsing}
-            lastMove={ply ? reached(ply - 1) : null}
-            arrows={arrows}
-            marks={marks}
-          />
+    <GameFrame
+      setup={live}
+      fen={fens[ply]}
+      startFen={live.startFen}
+      spin={spin}
+      rating={rating}
+      clocks={{ w: g.left("w"), b: g.left("b") }}
+      running={g.running ? g.turn : undefined}
+      onReturn={browsing ? () => goTo(live.moves.length) : undefined}
+      evaluation={assists?.evalBar && <EvalBar score={insight?.score} flipped={flipped} />}
+      board={
+        <Board
+          fen={fens[ply]}
+          flipped={flipped}
+          movable={browsing ? null : live.color}
+          onMove={g.push}
+          premoves={!browsing}
+          lastMove={ply ? reached(ply - 1) : null}
+          arrows={arrows}
+          marks={marks}
+        />
+      }
+    >
+      <section className="panel game">
+        <div className="match-heading">
+          <h1>
+            {POOL_NAMES[poolFor(live.tc)]} · {tcLabel(live.tc)}
+          </h1>
+          <span>{live.rated ? "Rated" : "Practice"}</span>
+          <button
+            className="icon-button"
+            aria-label="Options"
+            title="Options"
+            onClick={() => setOptions(true)}
+          >
+            <Icon name="settings" />
+          </button>
         </div>
-        {seat(flipped ? "b" : "w")}
-      </div>
-      <div className="side">
+
         {chatOn && (
           <section className="chat" aria-label={`${g.bot.name} says`} aria-live="polite">
-            <BotFace bot={g.bot} size={84} />
-            <div>
+            <BotFace bot={g.bot} size={76} />
+            <div ref={chat}>
+              {!messages.length && <strong>{g.bot.name}</strong>}
               {messages.map((m) => (
-                <p key={m.id} className="bubble">
+                <p className="bubble" key={m.id}>
                   {m.text}
                 </p>
               ))}
@@ -296,7 +422,7 @@ export function GameScreen({
           </section>
         )}
         {leaving && (
-          <section className="panel note" role="alertdialog" aria-label="Leave this game?">
+          <Dialog title="Leave this game?" onClose={() => setLeaving(false)}>
             <p>
               <strong>This one's rated.</strong> Leaving now counts as a loss ({signed(cost)}).
             </p>
@@ -308,7 +434,7 @@ export function GameScreen({
                 Keep playing
               </button>
             </div>
-          </section>
+          </Dialog>
         )}
         {showSlip && (
           <section className="panel note" role="status">
@@ -328,66 +454,64 @@ export function GameScreen({
             </div>
           </section>
         )}
-        <section className="panel">
-          <p className="status" role="status">
-            {browsing
-              ? "Looking back. Tap the board to return."
-              : myTurn
-                ? live.moves.length < 2
-                  ? "Your move. The clock starts after both sides have moved."
-                  : "Your move"
-                : `${g.bot.name} is thinking`}
-          </p>
-          {assists?.engine && <EngineLines fen={fens[ply]} insight={insight} />}
-          <MoveList sans={sans} at={ply} onPick={goTo} marks={g.grades} />
-          <div className="controls">
-            <a className="quiet leave" href="#/today">
-              <Icon name="today" /> Home
-            </a>
-            {assists?.takebacks && (
-              <button className="quiet" onClick={g.takeBack} disabled={!g.canTakeBack}>
-                <Icon name="undo" /> Take back
-              </button>
-            )}
-            {assists?.hints && !assists.suggest && (
-              <button
-                className="quiet"
-                disabled={!myTurn || !insight || browsing}
-                onClick={() => setHint(insight!.best)}
-              >
-                <Icon name="bulb" /> Hint
-              </button>
-            )}
-            <button className="quiet" onClick={() => onSpin(!spin)}>
-              <Icon name="flip" /> Flip
+        {live.shuffle && <small>Chess960 · To castle, move your king onto its rook.</small>}
+        <p className="status" role="status">
+          {browsing
+            ? "Looking back. Tap the board to return."
+            : myTurn
+              ? live.tc && live.moves.length < 2
+                ? "Your move. The clock starts after both sides have moved."
+                : "Your move"
+              : `${g.bot.name} is thinking`}
+        </p>
+        {assists?.engine && <EngineLines fen={fens[ply]} insight={insight} />}
+        <MoveList sans={sans} at={ply} onPick={goTo} marks={g.grades} />
+        <Playback ply={ply} total={sans.length} goTo={goTo} />
+        <div className="controls">
+          <a className="quiet leave" href="#/today">
+            <Icon name="today" /> Home
+          </a>
+          {assists?.takebacks && (
+            <button className="quiet" onClick={g.takeBack} disabled={!g.canTakeBack}>
+              <Icon name="undo" /> Take back
             </button>
-            <button className="quiet" onClick={() => (g.free ? newBot() : setLeaving(true))}>
-              <Icon name="play" /> New bot
-            </button>
+          )}
+          {assists?.hints && !assists.suggest && (
             <button
-              className={`quiet${sure ? " danger" : ""}`}
-              disabled={live.moves.length < 2}
-              onClick={() => (sure ? g.resign() : setSure(true))}
+              className="quiet"
+              disabled={!myTurn || !insight || browsing}
+              onClick={() => setHint(insight!.best)}
             >
-              <Icon name="flag" /> {sure ? "Really resign?" : "Resign"}
+              <Icon name="bulb" /> Hint
             </button>
-          </div>
-          <small className="fine">
-            {tcLabel(live.tc)} ·{" "}
-            {live.rated ? `rated ${RATING_NAMES[ratingKey(live)]}` : "practice"}
-            {live.shuffle && !live.rated && " · Chess960"}
-            {live.shuffle && ". To castle, move your king onto its rook."}
-          </small>
-          <details className="options">
-            <summary>Options</summary>
+          )}
+          <button className="quiet" onClick={() => onSpin(!spin)}>
+            <Icon name="flip" /> Flip
+          </button>
+          <button className="quiet" onClick={() => (g.free ? newBot() : setLeaving(true))}>
+            <Icon name="play" /> New bot
+          </button>
+          <button
+            className={`quiet${sure ? " danger" : ""}`}
+            disabled={live.moves.length < 2}
+            onClick={() => (sure ? g.resign() : setSure(true))}
+          >
+            <Icon name="flag" /> {sure ? "Really resign?" : "Resign"}
+          </button>
+        </div>
+        {options && (
+          <Dialog title="Options" onClose={() => setOptions(false)}>
             <div className="toggles">
               {assists && <Helpers value={assists} onChange={setHelp} />}
               <ChatToggle />
             </div>
-          </details>
-        </section>
-      </div>
-    </div>
+            <button className="primary" onClick={() => setOptions(false)}>
+              Done
+            </button>
+          </Dialog>
+        )}
+      </section>
+    </GameFrame>
   );
 }
 
@@ -420,82 +544,72 @@ export function GameOver({
   const peak = useStore((s) => s.ratings[ratingKey(game)].peak);
   const isPeak = game.delta !== undefined && game.delta > 0 && game.ratingAfter === peak;
   const line = lineFor(bot, SAYS[game.result], new Set(), () => 0);
-  const taken = useCaptures(fen, game.startFen);
+
   const flipped = (game.color === "b") !== spin;
   const final = useMemo(() => finalScore(fen), [fen]);
   const bar = !game.rated && game.assists.evalBar;
   const insight = useInsights([fen], bar && !final ? 1 : 0)[fen];
   const usual = useStore((s) => Math.round(s.ratings[ratingKey(game)].r));
-  const seat = (side: "w" | "b") => {
-    const isMe = side === game.color;
-    const ms = game.tc && game.clocks ? game.clocks[side] : null;
-    return (
-      <Seat
-        name={isMe ? "You" : bot.name}
-        note={isMe ? `${game.rated ? (game.ratingAfter ?? usual) : "practice"}` : `${bot.rating}`}
-        face={isMe ? undefined : <BotFace bot={bot} size={44} />}
-        taken={taken[side]}
-        takenColor={side === "w" ? "b" : "w"}
-        lead={side === "w" ? taken.lead : -taken.lead}
-        clock={ms === null ? null : clockText(ms)}
-        active={false}
-        says={isMe || !chat ? undefined : (line ?? null)}
-        low={ms !== null && ms < lowMs(game.tc)}
-      />
-    );
-  };
   return (
-    <div className="split game">
-      <div className="stage">
-        {seat(flipped ? "w" : "b")}
-        <div className="board-row">
-          {bar && <EvalBar score={final ?? insight?.score} flipped={flipped} />}
-          <Board
-            fen={fen}
-            flipped={flipped}
-            movable={null}
-            lastMove={last ? squaresOf(last, sans.at(-1)!) : null}
-          />
-        </div>
-        {seat(flipped ? "b" : "w")}
-      </div>
-      <div className="side">
-        <section className={`panel verdict ${game.result}`}>
-          <BotFace bot={bot} size={72} />
-          <h1>{HEADLINE[game.result]}</h1>
-          {chat && line && <p className="bubble below">{line}</p>}
-          <p>{game.reason}</p>
+    <GameFrame
+      setup={game}
+      fen={fen}
+      startFen={game.startFen}
+      spin={spin}
+      rating={game.ratingAfter ?? usual}
+      clocks={game.clocks}
+      evaluation={bar && <EvalBar score={final ?? insight?.score} flipped={flipped} />}
+      board={
+        <Board
+          fen={fen}
+          flipped={flipped}
+          movable={null}
+          lastMove={last ? squaresOf(last, sans.at(-1)!) : null}
+        />
+      }
+    >
+      <section className="panel verdict">
+        <div className="outcome" role="status">
+          <div>
+            <h1>{HEADLINE[game.result]}</h1>
+            <p>{game.reason}</p>
+          </div>
           {game.delta !== undefined && (
             <p className="big-rating">
               {game.ratingAfter} <Delta n={game.delta} />
               <small>{RATING_NAMES[ratingKey(game)]} rating</small>
             </p>
           )}
-          {isPeak && (
-            <p className="peak">Your highest {RATING_NAMES[ratingKey(game)]} rating yet</p>
-          )}
-          <button className="primary big" onClick={() => go(`review/${game.id}`)}>
-            Find my mistakes
-          </button>
-          <div className="row">
-            {canResume(game) && (
-              <button className="quiet" onClick={() => setState((s) => resumeGame(s, game))}>
-                <Icon name="undo" />{" "}
-                {game.reason === "You resigned" ? "Play on after all" : "Take back and play on"}
-              </button>
-            )}
-            <button
-              className="quiet"
-              onClick={() => startGame({ ...game }, game.color === "w" ? "b" : "w")}
-            >
-              Rematch, swap sides
-            </button>
-            <button className="quiet" onClick={onClose}>
-              New opponent
-            </button>
+        </div>
+        {isPeak && <p className="peak">Your highest {RATING_NAMES[ratingKey(game)]} rating yet</p>}
+        <button className="primary big" onClick={() => go(`review/${game.id}`)}>
+          <Icon name="review" /> Review game
+        </button>
+        <p className="fine">Turn your mistakes into practice puzzles during review.</p>
+        {chat && line && (
+          <div className="farewell">
+            <BotFace bot={bot} size={64} />
+            <p className="bubble">{line}</p>
           </div>
-        </section>
-      </div>
-    </div>
+        )}
+        <div className="row">
+          {canResume(game) && (
+            <button className="quiet" onClick={() => setState((s) => resumeGame(s, game))}>
+              <Icon name="undo" />{" "}
+              {game.reason === "You resigned" ? "Play on after all" : "Take back and play on"}
+            </button>
+          )}
+          <button
+            className="quiet"
+            onClick={() => startGame({ ...game }, game.color === "w" ? "b" : "w")}
+          >
+            Rematch, swap sides
+          </button>
+          <button className="quiet" onClick={onClose}>
+            New opponent
+          </button>
+        </div>
+      </section>
+    </GameFrame>
   );
 }
