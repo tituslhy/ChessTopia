@@ -369,16 +369,25 @@ export function GameScreen({
       onReturn={browsing ? () => goTo(live.moves.length) : undefined}
       evaluation={assists?.evalBar && <EvalBar score={insight?.score} flipped={flipped} />}
       board={
-        <Board
-          fen={fens[ply]}
-          flipped={flipped}
-          movable={browsing ? null : live.color}
-          onMove={g.push}
-          premoves={!browsing}
-          lastMove={ply ? reached(ply - 1) : null}
-          arrows={arrows}
-          marks={marks}
-        />
+        <div className={`pausable${g.paused ? " paused" : ""}`}>
+          <div inert={g.paused}>
+            <Board
+              fen={fens[ply]}
+              flipped={flipped}
+              movable={browsing || g.paused ? null : live.color}
+              onMove={g.push}
+              premoves={!browsing && !g.paused}
+              lastMove={ply ? reached(ply - 1) : null}
+              arrows={arrows}
+              marks={marks}
+            />
+          </div>
+          {g.paused && (
+            <button className="primary big" autoFocus onClick={g.resume}>
+              <Icon name="resume" /> Resume game
+            </button>
+          )}
+        </div>
       }
     >
       <section className="panel game">
@@ -387,6 +396,17 @@ export function GameScreen({
             {POOL_NAMES[poolFor(live.tc)]} · {tcLabel(live.tc)}
           </h1>
           <span>{live.rated ? "Rated" : "Practice"}</span>
+          {live.tc && (
+            <button
+              className="icon-button"
+              aria-label={g.paused ? "Resume" : "Pause"}
+              title={g.paused ? "Resume" : "Pause"}
+              disabled={!g.paused && !g.canPause}
+              onClick={g.paused ? g.resume : g.pause}
+            >
+              <Icon name={g.paused ? "resume" : "pause"} />
+            </button>
+          )}
           <button
             className="icon-button"
             aria-label="Options"
@@ -456,13 +476,15 @@ export function GameScreen({
         )}
         {live.shuffle && <small>Chess960 · To castle, move your king onto its rook.</small>}
         <p className="status" role="status">
-          {browsing
-            ? "Looking back. Tap the board to return."
-            : myTurn
-              ? live.tc && live.moves.length < 2
-                ? "Your move. The clock starts after both sides have moved."
-                : "Your move"
-              : `${g.bot.name} is thinking`}
+          {g.paused
+            ? "Paused. Both clocks are stopped."
+            : browsing
+              ? "Looking back. Tap the board to return."
+              : myTurn
+                ? live.tc && live.moves.length < 2
+                  ? "Your move. The clock starts after both sides have moved."
+                  : "Your move"
+                : `${g.bot.name} is thinking`}
         </p>
         {assists?.engine && <EngineLines fen={fens[ply]} insight={insight} />}
         <MoveList sans={sans} at={ply} onPick={goTo} marks={g.grades} />

@@ -23,7 +23,7 @@ export function useChat(live: LiveGame): Message[] {
   const seen = useRef(live.moves);
   const greeted = useRef(false);
   const timers = useRef(new Set<number>());
-  const { moves, startFen, color, botId } = live;
+  const { moves, startFen, color, botId, paused } = live;
 
   const speak = useCallback(
     (moment: Moment, delay: number) => {
@@ -83,10 +83,10 @@ export function useChat(live: LiveGame): Message[] {
   // Long think on your side: the bot gets restless, once.
   useEffect(() => {
     const myTurn = (moves.length % 2 === 0) === (color === "w");
-    if (!on || !myTurn || moves.length < 4) return;
+    if (!on || paused || !myTurn || moves.length < 4) return;
     const t = setTimeout(() => speak("slow", 0), SLOW_MS);
     return () => clearTimeout(t);
-  }, [moves, on, color, speak]);
+  }, [moves, on, paused, color, speak]);
 
   return on ? messages : [];
 }

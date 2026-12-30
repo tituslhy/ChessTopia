@@ -984,6 +984,24 @@ main:has(.match) {
 .position .evalbar {
   position: absolute;
 }
+.pausable {
+  position: relative;
+}
+/* Hidden, or a pause would be free thinking time. */
+.paused .board {
+  filter: blur(14px) saturate(0.6) brightness(0.75);
+}
+.paused > div {
+  overflow: hidden;
+}
+.paused > button {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  margin: auto;
+  width: max-content;
+  height: max-content;
+}
 .match > .panel {
   display: flex;
   flex-direction: column;

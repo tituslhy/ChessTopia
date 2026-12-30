@@ -61,6 +61,8 @@ export interface LiveGame extends GameSetup {
   moves: string[];
   /** Time left at the start of the current turn, in milliseconds. */
   clocks: { w: number; b: number };
+  /** Clocks stopped and board hidden until the player comes back to it. */
+  paused?: boolean;
 }
 
 /** A position to come back to, on a widening schedule. */

@@ -29,7 +29,8 @@ export function useGame(live: LiveGame, viewed: string) {
   // ── Clock: measured against real time, so a sleeping tab can't fall behind ──
   const turnStart = useRef(Date.now());
   const [now, setNow] = useState(() => Date.now());
-  const running = live.tc !== null && moves.length >= 2 && !over;
+  const paused = live.paused === true && !over;
+  const running = live.tc !== null && moves.length >= 2 && !over && !paused;
   const left = useCallback(
     (side: "w" | "b") =>
       live.clocks[side] - (running && side === turn ? Date.now() - turnStart.current : 0),
@@ -39,7 +40,7 @@ export function useGame(live: LiveGame, viewed: string) {
   useEffect(() => {
     turnStart.current = Date.now();
     setNow(Date.now());
-  }, [moves]);
+  }, [moves, paused]);
 
   const end = useCallback(
     (result: "win" | "loss" | "draw", reason: string, clocks?: LiveGame["clocks"]) => {
@@ -54,6 +55,38 @@ export function useGame(live: LiveGame, viewed: string) {
   const stopped = useCallback(
     () => ({ w: Math.max(0, left("w")), b: Math.max(0, left("b")) }),
     [left],
+  );
+
+  // ── Pausing: nobody loses on time while they're looking at something else ──
+  const canPause = live.tc !== null && moves.length > 0 && !over && !paused;
+  const pause = useCallback(() => {
+    if (!canPause) return;
+    const clocks = stopped();
+    setState((s) =>
+      s.live?.id === live.id && s.live.moves === moves
+        ? { ...s, live: { ...s.live, clocks, paused: true } }
+        : s,
+    );
+  }, [canPause, stopped, live.id, moves]);
+  const resume = () => {
+    turnStart.current = Date.now();
+    setState((s) => (s.live ? { ...s, live: { ...s.live, paused: false } } : s));
+  };
+  const pauseRef = useRef(pause);
+  useEffect(() => {
+    pauseRef.current = pause;
+    const away = () => document.hidden && pause();
+    // Also catches a bot's move that lands just after the tab was hidden.
+    away();
+    document.addEventListener("visibilitychange", away);
+    return () => document.removeEventListener("visibilitychange", away);
+  }, [pause]);
+  useEffect(
+    () => () => {
+      // Off to another page of the app.
+      if (!location.hash.startsWith("#/play")) pauseRef.current();
+    },
+    [],
   );
 
   const warned = useRef(false);
@@ -108,7 +141,7 @@ export function useGame(live: LiveGame, viewed: string) {
 
   // ── The bot's turn ──
   useEffect(() => {
-    if (over || turn === color) return;
+    if (over || paused || turn === color) return;
     const abort = new AbortController();
     const started = Date.now();
     let timer = 0;
@@ -132,8 +165,8 @@ export function useGame(live: LiveGame, viewed: string) {
       abort.abort();
       clearTimeout(timer);
     };
-    // Clocks only change together with the moves.
-  }, [moves, retry]);
+    // Clocks only change together with the moves, or while paused.
+  }, [moves, retry, paused]);
 
   // ── Practice help: one look per position feeds the bar, the arrows, the marks and the lines ──
   const help = live.rated ? NO_HELP : live.assists;
@@ -208,6 +241,10 @@ export function useGame(live: LiveGame, viewed: string) {
     left,
     now,
     running,
+    paused,
+    canPause,
+    pause,
+    resume,
     push,
     insights,
     threat,
