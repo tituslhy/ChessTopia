@@ -1,0 +1,26 @@
+ChessTopia bundles Maia-3 5M for local human move prediction.
+Daniel Monroe, George Eilender, Philip Chalmers, Zhenwei Tang, Ashton Anderson
+Chessformer, ICLR 2026, https://openreview.net/forum?id=2ltBRzEHyd
+Model source and upstream code
+https://huggingface.co/UofTCSSLab/Maia3-5M
+https://github.com/CSSLab/maia3
+Unmodified ONNX conversion by bqrio, maia3-5m.fp16.onnx
+https://huggingface.co/bqrio/maia3-onnx
+GNU Affero General Public License version 3, included at /maia3-license.txt
+
+Sampling calibration data
+Durge et al. (2025), The Art of Thinking in 64 Squares, version 1
+https://doi.org/10.17632/m2wxzmhv6s.1
+Lichess rated standard games, November 2025 (CC0)
+https://database.lichess.org/
+
+ChessTopia uses Stockfish.js 19.0.2, the single-threaded Lite WebAssembly
+build by Nathan Rugg and the Stockfish developers. The engine files are
+copied unchanged from the npm stockfish package and run as a Web Worker.
+
+GNU General Public License version 3
+License text included at engine/Copying.txt
+Source and build instructions for this release
+https://github.com/nmrugg/stockfish.js/tree/v19.0.2
+Source archive
+https://github.com/nmrugg/stockfish.js/archive/refs/tags/v19.0.2.tar.gz
