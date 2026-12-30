@@ -129,12 +129,13 @@ def queen():
 
 
 def king():
-    s = royal(0.345, 0.46)
-    s = join(s, turned([(0.45, 0.125), (0.52, 0.145), (0.65, 0.205)]), 0.012)
-    s = join(s, disc(0.218, 0.63, 0.685, 0.024), 0.012)
-    s = join(s, ball(0, 0, 0.665, 0.165, 0.5), 0.012)
-    s = join(s, box(0, 0, 0.838, 0.095, 0.085, 0.25), 0.02)
-    return join(s, box(0, 0, 0.86, 0.26, 0.085, 0.095), 0.012)
+    """Shorter in the body than the queen, so the cross can be big enough to see on a phone."""
+    s = royal(0.345, 0.4)
+    s = join(s, turned([(0.39, 0.125), (0.46, 0.15), (0.57, 0.205)]), 0.012)
+    s = join(s, disc(0.218, 0.55, 0.605, 0.024), 0.012)
+    s = join(s, ball(0, 0, 0.585, 0.165, 0.45), 0.012)
+    s = join(s, box(0, 0, 0.795, 0.12, 0.1, 0.34, 0.02), 0.02)
+    return join(s, box(0, 0, 0.825, 0.33, 0.1, 0.12, 0.02), 0.012)
 
 
 # The horse, seen from the side and looking left.
@@ -282,7 +283,7 @@ def wood(m, colour, depth):
 
 
 SPECIAL = {
-    ("gold", "w"): {"Metallic": 0.72, "Roughness": 0.24, "Coat Weight": 0.3},
+    ("gold", "w"): {"Metallic": 0.72, "Roughness": 0.24, "Coat Weight": 0.3, "Emission Color": (1, 0.5, 0.06, 1), "Emission Strength": 0.2},
     ("gold", "b"): {"Roughness": 0.15, "Coat Weight": 1.0},
     ("ice", "w"): {"Roughness": 0.12, "Coat Weight": 1.0, "Subsurface Weight": 0.5, "Subsurface Scale": 0.1},
     ("ice", "b"): {"Roughness": 0.12, "Coat Weight": 1.0},
