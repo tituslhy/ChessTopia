@@ -1807,6 +1807,10 @@ dialog:has(.bots) {
     padding-inline: 9px;
   }
 }
+.game .controls .quiet.asking {
+  background: var(--accent);
+  color: var(--on-accent);
+}
 .game .controls .quiet.danger {
   background: var(--bad);
   color: var(--bg);
@@ -2055,6 +2059,10 @@ dialog:has(.bots) {
   }
   /* With helpers on there are two rows: helpers above, leaving the game below. */
   .game .controls:has(> :nth-child(5)) .quiet:nth-last-child(-n + 2) {
+    flex-basis: 40%;
+  }
+  /* Without helpers: two rows of two. */
+  .game .controls:has(> :nth-child(5):last-child) .quiet {
     flex-basis: 40%;
   }
   /* If a tip makes the panel too tall, the rest scrolls and these stay in reach. */

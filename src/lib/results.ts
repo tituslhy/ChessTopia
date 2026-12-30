@@ -140,10 +140,13 @@ const isFrom = (c: RetryCard, gameId: string) =>
   c.source === "game" && c.id.slice(0, c.id.lastIndexOf("-")) === gameId;
 
 export const resigned = (g: GameRecord) => g.reason.endsWith("resigned");
+export const AGREED = "Draw agreed";
+/** Ended by a word, not by the board, so it can carry on from the very same position. */
+export const calledOff = (g: GameRecord) => resigned(g) || g.reason === AGREED;
 
 export function resumeGame(s: State, g: GameRecord): State {
   const myTurn = (g.moves.length % 2 === 0) === (g.color === "w");
-  const drop = resigned(g) ? 0 : myTurn ? 2 : 1;
+  const drop = calledOff(g) ? 0 : myTurn ? 2 : 1;
   const { id, botId, color, tc, rated, shuffle, assists, startFen } = g;
   const moves = drop ? g.moves.slice(0, -drop) : g.moves;
   const live: LiveGame = {

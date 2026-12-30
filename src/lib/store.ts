@@ -69,6 +69,8 @@ export interface LiveGame extends GameSetup {
   interrupted?: number;
   /** The bot gave up and was asked to carry on, so it won't give up again. */
   playOn?: boolean;
+  /** How many moves had been played when the bot last turned down a draw. */
+  drawRefused?: number;
 }
 
 /** A position to come back to, on a widening schedule. */

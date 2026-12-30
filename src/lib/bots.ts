@@ -855,3 +855,38 @@ export async function givesUp(
   undone.reverse().forEach((m) => game.move(m.lan));
   return before;
 }
+
+/** Nobody agrees to a draw before the game has got going. In half-moves. */
+export const DRAW_FROM = 30;
+/** After a refusal, this many half-moves pass before the next offer. */
+export const DRAW_WAIT = 20;
+
+/**
+ * Whether the bot agrees to a draw, offered on the player's turn: yes when it
+ * stands about equal or worse. Attackers and tricksters want a bit more proof
+ * that there's nothing left. A bot that outranks you plays on in an equal
+ * middlegame, expecting to win it. Weaker bots sometimes misjudge the position.
+ */
+export async function takesDraw(
+  bot: Bot,
+  game: Chess,
+  search: Search,
+  opponent: { rating: number; shortOfTime: boolean },
+  rng: () => number = Math.random,
+): Promise<boolean> {
+  if (game.history().length < DRAW_FROM) return false;
+  const { lines } = await search(game.fen(), "nodes 60000", 1);
+  const score = lines[0]?.score;
+  if (!score) return false;
+  const misjudged = bot.rating < 1400 ? 0.1 : bot.rating < 1900 ? 0.05 : 0.02;
+  const chance = 1 - winChance(score) + (rng() * 2 - 1) * misjudged;
+  if (opponent.shortOfTime) return chance < 0.2;
+  const pieces = game
+    .board()
+    .flat()
+    .reduce((n, p) => n + (!p || p.type === "k" || p.type === "p" ? 0 : VALUE[p.type]), 0);
+  const edge = Math.max(-400, Math.min(400, bot.rating - opponent.rating)) / 400;
+  // With few pieces left there's little to outplay anybody with.
+  const ambition = pieces <= 12 ? 0 : edge * (edge > 0 ? 0.15 : 0.08);
+  return chance <= (BOLD.has(bot.temperament) ? 0.51 : 0.55) - ambition;
+}

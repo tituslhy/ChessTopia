@@ -7,6 +7,8 @@ import {
   botById,
   chooseMove,
   givesUp,
+  takesDraw,
+  DRAW_FROM,
   openingMove,
   think,
   TIERS,
@@ -833,6 +835,66 @@ describe("a rating's chart", () => {
     const points = ratingPoints({ ...initialState(1800), history }, "blitz");
     expect(points).toHaveLength(200);
     expect(points[0].r).toBe(50);
+  });
+});
+
+describe("offering a draw", () => {
+  /** Kings and a rook each, or a middlegame, after enough quiet moves to be allowed to ask. */
+  const after = (fen: string, plies = DRAW_FROM) => {
+    const g = newGame(fen);
+    const there = g.moves({ verbose: true }).find((m) => m.piece === "k")!;
+    const [a, b] = [`${there.from}${there.to}`, `${there.to}${there.from}`];
+    for (let i = 0; i < plies; i++) {
+      if (i % 2 === 0) g.move(i % 4 === 0 ? a : b);
+      else {
+        const k = g.moves({ verbose: true }).filter((m) => m.piece === "k");
+        g.move(
+          i % 4 === 1
+            ? k[0]
+            : (k.find((m) => m.to === g.history({ verbose: true })[i - 2].from) ?? k[0]),
+        );
+      }
+    }
+    return g;
+  };
+  const rooks = "4k2r/8/8/8/8/8/8/R3K3 w - - 0 1";
+  const full = "3qk2r/pppr1ppp/2n2n2/8/8/2N2N2/PPPR1PPP/3QK2R w - - 0 1";
+  /** The score is the player's, who is to move. */
+  const says = (cp: number) => async () => ({
+    best: null,
+    lines: [{ pv: [], score: { type: "cp" as const, value: cp } }],
+  });
+  const ask = (
+    id: string,
+    fen: string,
+    cp: number,
+    rating = 1700,
+    shortOfTime = false,
+    plies?: number,
+  ) =>
+    takesDraw(
+      botById(id),
+      after(fen, plies) as never,
+      says(cp) as never,
+      { rating, shortOfTime },
+      () => 0.5,
+    );
+
+  it("agrees when it's level or worse, and not when it's better", async () => {
+    expect(await ask("saffron", rooks, 0)).toBe(true);
+    expect(await ask("saffron", rooks, 300)).toBe(true);
+    expect(await ask("saffron", rooks, -200)).toBe(false);
+  });
+  it("never agrees early", async () => {
+    expect(await ask("saffron", rooks, 300, 1700, false, DRAW_FROM - 2)).toBe(false);
+  });
+  it("plays on in a level middlegame against a much weaker player", async () => {
+    expect(await ask("saffron", full, 0, 1700)).toBe(true);
+    expect(await ask("saffron", full, 0, 1300)).toBe(false);
+    expect(await ask("saffron", rooks, 0, 1300)).toBe(true);
+  });
+  it("doesn't let somebody nearly out of time off the hook", async () => {
+    expect(await ask("saffron", rooks, 0, 1700, true)).toBe(false);
   });
 });
 

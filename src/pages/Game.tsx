@@ -9,7 +9,7 @@ import { botById, type Bot } from "../lib/bots";
 import { GradeIcon } from "../components/Grade";
 import { ChatToggle, Helpers } from "../components/Helpers";
 import { stakes } from "../lib/rating";
-import { BOT_RD, canResume, currentRating, resigned, resumeGame } from "../lib/results";
+import { BOT_RD, canResume, calledOff, currentRating, resumeGame } from "../lib/results";
 import { positions, type Grade } from "../lib/review";
 import { go } from "../lib/router";
 import {
@@ -299,7 +299,7 @@ export function GameScreen({
   const messages = useChat(live);
   const chatOn = useStore((s) => s.settings.chat);
   const [hint, setHint] = useState<string | null>(null);
-  const [sure, setSure] = useState(false);
+  const [sure, setSure] = useState<"draw" | "resign" | null>(null);
   const [leaving, setLeaving] = useState(false);
   const [dismissed, setDismissed] = useState(-1);
   const flipped = (live.color === "b") !== spin;
@@ -324,11 +324,11 @@ export function GameScreen({
 
   useEffect(() => {
     setHint(null);
-    setSure(false);
+    setSure(null);
   }, [live.moves]);
   useEffect(() => {
     if (!sure) return;
-    const t = setTimeout(() => setSure(false), 4000);
+    const t = setTimeout(() => setSure(null), 4000);
     return () => clearTimeout(t);
   }, [sure]);
 
@@ -483,11 +483,15 @@ export function GameScreen({
               : "Paused. Both clocks are stopped."
             : browsing
               ? "Looking back. Tap the board to return."
-              : myTurn
-                ? live.tc && live.moves.length < 2
-                  ? "Your move. The clock starts after both sides have moved."
-                  : "Your move"
-                : `${g.bot.name} is thinking`}
+              : g.offering
+                ? `You offered a draw. ${g.bot.name} is thinking it over.`
+                : g.refused
+                  ? `${g.bot.name} turned down the draw. Your move.`
+                  : myTurn
+                    ? live.tc && live.moves.length < 2
+                      ? "Your move. The clock starts after both sides have moved."
+                      : "Your move"
+                    : `${g.bot.name} is thinking`}
         </p>
         {assists?.engine && <EngineLines fen={fens[ply]} insight={insight} />}
         <MoveList sans={sans} at={ply} onPick={goTo} marks={g.grades} />
@@ -517,11 +521,28 @@ export function GameScreen({
             <Icon name="play" /> New bot
           </button>
           <button
-            className={`quiet${sure ? " danger" : ""}`}
-            disabled={live.moves.length < 2}
-            onClick={() => (sure ? g.resign() : setSure(true))}
+            className={`quiet${sure === "draw" ? " asking" : ""}`}
+            disabled={!g.canOffer}
+            title={
+              g.drawIn > 0
+                ? `You can offer a draw in ${g.drawIn} ${g.drawIn === 1 ? "move" : "moves"}`
+                : undefined
+            }
+            onClick={() => {
+              if (sure !== "draw") return setSure("draw");
+              setSure(null);
+              g.offerDraw();
+            }}
           >
-            <Icon name="flag" /> {sure ? "Really resign?" : "Resign"}
+            <Icon name="draw" />{" "}
+            {sure === "draw" ? "Offer it?" : g.drawIn > 0 ? `Draw in ${g.drawIn}` : "Draw"}
+          </button>
+          <button
+            className={`quiet${sure === "resign" ? " danger" : ""}`}
+            disabled={live.moves.length < 2}
+            onClick={() => (sure === "resign" ? g.resign() : setSure("resign"))}
+          >
+            <Icon name="flag" /> {sure === "resign" ? "Really resign?" : "Resign"}
           </button>
         </div>
         {options && (
@@ -650,7 +671,7 @@ export function GameOver({
         <div className="row">
           {canResume(game) && (
             <button className="quiet" onClick={() => setState((s) => resumeGame(s, game))}>
-              <Icon name="undo" /> {resigned(game) ? "Play on after all" : "Take back and play on"}
+              <Icon name="undo" /> {calledOff(game) ? "Play on after all" : "Take back and play on"}
             </button>
           )}
           <button
