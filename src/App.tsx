@@ -1,6 +1,7 @@
 import { Component, useEffect, type ReactNode } from "react";
 import { PieceDefs } from "./components/Piece";
 import { Icon } from "./components/ui";
+import { UpdateNote } from "./components/UpdateNote";
 import { fileReview } from "./lib/results";
 import { finishedReview } from "./lib/review";
 import { useReviewJob } from "./lib/reviewJobs";
@@ -98,11 +99,13 @@ export function App() {
   const saveFailed = useStore(() => didSaveFail());
   const mode = useStore((s) => s.settings.mode);
   useEffect(() => applyRoom(room, mode), [room, mode]);
+  const playing = useStore((s) => s.live !== null);
   const tab = page === "review" ? "games" : page;
   return (
     <>
       <PieceDefs />
       <MistakeFinder />
+      <UpdateNote quiet={(page === "play" && playing) || rest[0] === "rush"} />
       <header className="topbar">
         <div className="bar">
           <a className="brand" href="#/today">

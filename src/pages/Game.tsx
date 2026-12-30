@@ -385,7 +385,7 @@ export function GameScreen({
           </div>
           {g.paused && (
             <button className="primary big" autoFocus onClick={g.resume}>
-              <Icon name="resume" /> Resume game
+              <Icon name="resume" /> {g.countdown ? `Carrying on in ${g.countdown}` : "Resume game"}
             </button>
           )}
         </div>
@@ -478,7 +478,9 @@ export function GameScreen({
         {live.shuffle && <small>Chess960 · To castle, move your king onto its rook.</small>}
         <p className="status" role="status">
           {g.paused
-            ? "Paused. Both clocks are stopped."
+            ? g.countdown
+              ? "The page reloaded. Your clocks are just as you left them."
+              : "Paused. Both clocks are stopped."
             : browsing
               ? "Looking back. Tap the board to return."
               : myTurn

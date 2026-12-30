@@ -2358,6 +2358,21 @@ dialog:has(.bots) {
   box-shadow: none;
 }
 
+.update-note {
+  position: fixed;
+  z-index: 30;
+  right: 16px;
+  bottom: calc(var(--nav) + 16px);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 8px 8px 16px;
+  border-radius: 14px;
+  background: var(--raised);
+  box-shadow: var(--edge);
+  font-weight: 600;
+}
+
 /* ── Trying moves on an analysis board ──────────────── */
 .lines span:has(button) {
   overflow-x: auto;

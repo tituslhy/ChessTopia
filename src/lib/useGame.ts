@@ -11,6 +11,22 @@ import { getState, NO_HELP, setState, type LiveGame } from "./store";
 import { botThinkMs, lowMs } from "./time";
 import { useInsights, useThreat } from "./useInsights";
 
+/** Seconds to find your place again after a reload. */
+const COUNTDOWN = 3;
+/** Any longer than this and you were away, so the game waits for you. */
+const STILL_THERE = 20_000;
+
+/** The page reloaded in the middle of this game, and only just now. */
+function cameBack(live: LiveGame): boolean {
+  const [entry] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
+  return (
+    live.paused === true &&
+    entry?.type === "reload" &&
+    Date.now() - (live.interrupted ?? 0) < STILL_THERE &&
+    !document.hidden
+  );
+}
+
 const clamp = (ms: number) => Math.max(100, Math.min(5000, ms));
 
 /** Everything that happens while a game against a bot is running. */
@@ -61,27 +77,58 @@ export function useGame(live: LiveGame, viewed: string) {
 
   // ── Pausing: nobody loses on time while they're looking at something else ──
   const canPause = live.tc !== null && moves.length > 0 && !over && !paused;
+  const [countdown, setCountdown] = useState(() => (cameBack(live) ? COUNTDOWN : 0));
+  const unloading = useRef(false);
   const pause = useCallback(() => {
     if (!canPause) return;
+    const interrupted = unloading.current ? Date.now() : undefined;
     const clocks = stopped();
     setState((s) =>
       s.live?.id === live.id && s.live.moves === moves
-        ? { ...s, live: { ...s.live, clocks, paused: true } }
+        ? { ...s, live: { ...s.live, clocks, paused: true, interrupted } }
         : s,
     );
   }, [canPause, stopped, live.id, moves]);
   const resume = () => {
     turnStart.current = Date.now();
-    setState((s) => (s.live ? { ...s, live: { ...s.live, paused: false } } : s));
+    setCountdown(0);
+    setState((s) =>
+      s.live ? { ...s, live: { ...s.live, paused: false, interrupted: undefined } } : s,
+    );
   };
+  const resumeRef = useRef(resume);
+  resumeRef.current = resume;
+  useEffect(() => {
+    if (!countdown) return;
+    const id = setTimeout(() => {
+      // Looking at something else by now, so wait for them after all.
+      if (document.hidden) setCountdown(0);
+      else if (countdown > 1) setCountdown(countdown - 1);
+      else resumeRef.current();
+    }, 1000);
+    return () => clearTimeout(id);
+  }, [countdown]);
   const pauseRef = useRef(pause);
   useEffect(() => {
     pauseRef.current = pause;
     const away = () => document.hidden && pause();
+    // Comes just before the page goes, reloads included.
+    const leaving = () => {
+      unloading.current = true;
+      pause();
+    };
+    // Kept alive by the browser and shown again: an ordinary pause from here on.
+    const shown = () => (unloading.current = false);
     // Also catches a bot's move that lands just after the tab was hidden.
     away();
     document.addEventListener("visibilitychange", away);
-    return () => document.removeEventListener("visibilitychange", away);
+    window.addEventListener("pagehide", leaving);
+    window.addEventListener("pageshow", shown);
+    return () => {
+      document.removeEventListener("visibilitychange", away);
+      window.removeEventListener("pagehide", leaving);
+      window.removeEventListener("pageshow", shown);
+    };
   }, [pause]);
   useEffect(
     () => () => {
@@ -257,6 +304,7 @@ export function useGame(live: LiveGame, viewed: string) {
     now,
     running,
     paused,
+    countdown,
     canPause,
     pause,
     resume,
