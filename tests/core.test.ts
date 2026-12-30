@@ -14,6 +14,7 @@ import {
 import { chances, MOVE_SLOTS, recentFens, slotOf, tokensOf } from "../src/lib/maia";
 import { loadMaia } from "../scripts/maia-node";
 import { lineFor, momentOf, VOICES, type Moment } from "../src/lib/banter";
+import { answerTo, features, gain, punishment, reasons, standing, judge } from "../src/lib/why";
 import { newGame, shuffledFen, squaresOf } from "../src/lib/rules";
 import { afterBreak, newRating, stakes, updateRating, type Rating } from "../src/lib/rating";
 import { paceFactor, targetMs } from "../src/lib/pace";
@@ -37,6 +38,7 @@ import {
   gradesOf,
   isSacrifice,
   mistakesToCards,
+  pickMistakes,
   noteOf,
   positions,
 } from "../src/lib/review";
@@ -48,6 +50,7 @@ import {
   readSave,
   streak,
   type GameRecord,
+  type MoveNote,
   type LiveGame,
   type RatingKey,
 } from "../src/lib/store";
@@ -783,5 +786,103 @@ describe("clocks and options", () => {
     expect(back.games).toHaveLength(0);
     const rated = finishGame(initialState(), live({ moves: mated }), "loss", "Checkmate");
     expect(canResume(rated.games[0])).toBe(false);
+  });
+});
+
+describe("which mistakes become puzzles", () => {
+  it("leaves out a move that kept you well ahead", () => {
+    const moves = ["e2e4", "e7e5", "g1f3", "b8c6"];
+    const note = (value: number) => ({
+      score: { type: "cp" as const, value },
+      drop: 0.2,
+      best: "b1c3",
+      gap: 0.2,
+    });
+    const game = { id: "g", color: "w", moves } as GameRecord;
+    const notes = [note(0), note(0), note(400), note(0)] as MoveNote[];
+    expect(pickMistakes(game, notes, 1500)).toHaveLength(0);
+    notes[2] = note(-100) as MoveNote;
+    expect(pickMistakes(game, notes, 1500).map((c) => c.id)).toEqual(["g-2"]);
+  });
+});
+
+describe("saying why a move is best", () => {
+  const before = "6k1/2p2p1p/3p4/2pP3p/p1P1P3/Prb1NN2/6PP/1R5K b - - 0 30";
+  const fen = "6k1/2p2p1p/3p4/2pP3p/p1P1P3/Pr2NN2/1b4PP/1R5K w - - 1 31";
+  const cp = (value: number) => ({ type: "cp" as const, value });
+  const about = { before, last: "c3b2", fen, best: "e3d1", line: [], danger: null };
+  const does = (f: string, move: string, reader: "w" | "b" = "w") =>
+    features(f, move, reader).map((x) => `${x.verb} ${x.what}`);
+  it("explains a quiet retreat that attacks something", () => {
+    const said = reasons({ ...about, score: cp(300) }).join(" ");
+    expect(said).toContain("attacks the bishop on b2");
+    expect(said).toContain("your knight out of danger");
+    expect(said).toContain("clearly better");
+  });
+  it("sees forks, pins and mate threats", () => {
+    expect(does("4k3/8/8/3q4/8/2N5/8/4K3 b - - 0 1", "d5d2")).not.toContain("forks");
+    expect(does("r3k3/8/8/3N4/8/8/8/4K3 w - - 0 1", "d5c7")).toContain("forks the king and rook");
+    expect(does("4k3/8/2n5/8/8/8/8/4KB2 w - - 0 1", "f1b5")).toContain(
+      "pins the knight on c6 to the king",
+    );
+    expect(does("6k1/5ppp/8/8/8/8/8/K2R4 w - - 0 1", "d1c1")).not.toContain("gives checkmate");
+    expect(does("6k1/5ppp/8/8/8/8/3R4/K7 w - - 0 1", "d2c2")).toContain(
+      "threatens checkmate with Rc8#",
+    );
+  });
+  it("doesn't call it a fork when the forking piece can just be taken", () => {
+    expect(does("r2qk3/8/8/3N4/8/8/8/4K3 w - - 0 1", "d5c7").join()).not.toContain("forks");
+  });
+  const tal = "r3k2r/2q1bppp/p2pb3/1pn1p1PP/4P3/1PN1BP2/1PPQ4/2KR1B1R w kq - 0 18";
+  it("tells a player what their gamble risked, and that it worked", () => {
+    const said = punishment({
+      fen: tal,
+      played: "g5g6",
+      reply: "b5b4",
+      best: cp(306),
+      score: cp(-108),
+      answered: "h7g6",
+      won: true,
+      bot: "Rocket",
+    }).join(" ");
+    expect(said).toBe(
+      "You played g6. The score goes from +3.1 to -1.1. Black's best answer is b4, attacking your knight on c3. That leaves you a little worse. It worked, though: Rocket played hxg6 instead, and you won.",
+    );
+  });
+  it("says what a quiet king move was for", () => {
+    const quiet = { ...about, before: tal, last: "c8e6", fen: tal, best: "c1b1", score: cp(306) };
+    const said = reasons({ ...quiet, danger: "b5b4", dodged: cp(300) }).join(" ");
+    expect(said).toContain("Black was threatening b4, attacking your knight on c3.");
+    expect(said).toContain("After Kb1, that no longer hurts you.");
+    expect(reasons({ ...quiet, danger: null })[0]).toContain("no simple trick");
+  });
+  it("only counts material once the taking has stopped", () => {
+    const g = newGame("4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1").fen();
+    expect(gain(g, g, ["e4d5"])).toBe(1);
+    const guarded = "3rk3/8/8/3p4/8/8/8/3RK3 w - - 0 1";
+    expect(gain(guarded, guarded, ["d1d5", "d8d5"])).toBe(-4);
+    expect(gain(guarded, guarded, ["d1d5"])).toBeNull();
+  });
+  it("doesn't call taking back a win", () => {
+    const g = newGame("4k3/3r4/8/8/3N4/8/8/3RK3 b - - 0 1");
+    const from = g.fen();
+    g.move("d7d4");
+    expect(gain(from, g.fen(), ["d1d4"])).toBe(2);
+  });
+  it("judges a move somebody is trying, for either side", () => {
+    expect(judge(tal, "c1b1", "c1b1", cp(306), cp(311)).text).toBe("The best move.");
+    expect(judge(tal, "g5g6", "c1b1", cp(306), cp(-108))).toEqual({
+      text: "A blunder.",
+      better: "Kb1",
+    });
+    const black = tal.replace(" w ", " b ");
+    expect(judge(black, "a6a5", "b5b4", cp(-300), cp(-295)).better).toBeNull();
+    expect(answerTo(black, "b5b4", "w")).toBe(
+      "Black's best answer is b4, attacking your knight on c3.",
+    );
+  });
+  it("puts a score into words for either side", () => {
+    expect(standing(cp(-900), "b")).toBe("winning");
+    expect(standing(cp(10), "w")).toBe("about equal");
   });
 });

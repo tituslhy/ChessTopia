@@ -579,7 +579,7 @@ export const BOTS: Bot[] = [
     style: "Turns up the heat and never lets it drop",
     level: 2600,
     focus: 1,
-    care: 0.65,
+    care: 0.72,
     opening: { white: ["e2e4"], vsE4: ["c7c5", "e7e5"], vsD4: ["g8f6"] },
   },
   {

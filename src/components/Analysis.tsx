@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { newGame } from "../lib/rules";
 import { scoreText } from "../lib/review";
 import { toCp, type Score } from "../lib/uci";
@@ -6,8 +6,14 @@ import type { Insight } from "../lib/useInsights";
 
 /** Who's winning. It stands beside the board on a wide screen and lies above it on a phone. */
 export function EvalBar({ score, flipped }: { score?: Score; flipped: boolean }) {
-  const cp = score ? toCp(score, 1200) : 0;
-  const white = score?.type === "mate" ? (score.value > 0 ? 1 : 0) : 1 / (1 + Math.exp(-cp / 300));
+  // While the engine thinks, the bar rests where it was instead of jumping to the middle.
+  const rest = useRef(0.5);
+  const white = !score
+    ? rest.current
+    : score.type === "mate"
+      ? Number(score.value > 0)
+      : 1 / (1 + Math.exp(-toCp(score, 1200) / 300));
+  useEffect(() => void (rest.current = white), [white]);
   const text = score ? scoreText(score) : "…";
   return (
     <div
@@ -27,24 +33,36 @@ export function EvalBar({ score, flipped }: { score?: Score; flipped: boolean })
 }
 
 const LENGTH = 7;
-function spell(fen: string, pv: string[]): string {
+/** Moves as they're written down, with numbers where they're needed. */
+export function numbered(fen: string, moves: string[]): string[] {
   const g = newGame(fen);
   const [, turn, , , , number] = fen.split(" ");
-  return pv
-    .slice(0, LENGTH)
-    .map((uci, i) => {
-      const san = g.move(uci).san;
-      const ply = i + (turn === "w" ? 0 : 1);
-      const n = Number(number) + Math.floor(ply / 2);
-      return ply % 2 === 0 ? `${n}. ${san}` : i === 0 ? `${n}… ${san}` : san;
-    })
-    .join(" ");
+  return moves.map((uci, i) => {
+    const san = g.move(uci).san;
+    const ply = i + (turn === "w" ? 0 : 1);
+    const n = Number(number) + Math.floor(ply / 2);
+    return ply % 2 === 0 ? `${n}. ${san}` : i === 0 ? `${n}… ${san}` : san;
+  });
 }
 
 /** The engine's three favourite ways to go on. */
-export function EngineLines({ fen, insight }: { fen: string; insight?: Insight }) {
+export function EngineLines({
+  fen,
+  insight,
+  onPick,
+}: {
+  fen: string;
+  insight?: Insight;
+  /** Tapping a move hands over the whole line, and how far into it that move is. */
+  onPick?: (moves: string[], at: number) => void;
+}) {
   const lines = useMemo(
-    () => insight?.lines.map((l) => ({ score: scoreText(l.score), text: spell(fen, l.pv) })),
+    () =>
+      insight?.lines.map((l) => ({
+        score: scoreText(l.score),
+        names: numbered(fen, l.pv.slice(0, LENGTH)),
+        pv: l.pv,
+      })),
     [fen, insight],
   );
   return (
@@ -53,7 +71,18 @@ export function EngineLines({ fen, insight }: { fen: string; insight?: Insight }
         <li key={i}>
           {lines?.[i] ? (
             <>
-              <b>{lines[i].score}</b> <span>{lines[i].text}</span>
+              <b>{lines[i].score}</b>{" "}
+              {onPick ? (
+                <span>
+                  {lines[i].names.map((name, n) => (
+                    <button key={n} onClick={() => onPick(lines[i].pv, n + 1)}>
+                      {name}
+                    </button>
+                  ))}
+                </span>
+              ) : (
+                <span>{lines[i].names.join(" ")}</span>
+              )}
             </>
           ) : (
             <span>{!lines && i === 0 ? "Thinking" : "\u00a0"}</span>

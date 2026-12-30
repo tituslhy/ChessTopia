@@ -18,10 +18,10 @@ export const GRADES = [
 ] as const;
 export type Grade = (typeof GRADES)[number];
 
-const VALUE: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
+export const VALUE: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
 
 /** What the side to move wins on a square if both keep taking with their cheapest piece. */
-function exchange(g: Chess, square: string): number {
+export function exchange(g: Chess, square: string): number {
   const cheapest = g
     .moves({ verbose: true })
     .filter((m) => m.captured && m.to === square)
@@ -142,7 +142,7 @@ export function positions(game: Pick<GameRecord, "startFen" | "moves">): string[
   return [c.fen(), ...game.moves.map((m) => (c.move(m), c.fen()))];
 }
 
-function terminalScore(fen: string): Score | null {
+export function terminalScore(fen: string): Score | null {
   const c = newGame(fen);
   if (c.isCheckmate()) return { type: "mate", value: -0.5 };
   if (c.isStalemate() || c.isInsufficientMaterial()) return { type: "cp", value: 0 };
@@ -233,11 +233,18 @@ const PER_GAME = 3;
 /** Every other move has to be an inaccuracy at least, or the puzzle would have two right answers. */
 const CLEAR = 0.05;
 
+/** Still this likely to win after it, about 1.7 pawns up, and it isn't worth calling a mistake. */
+const STILL_GOOD = 0.65;
+
 /** The worst mistakes that had one clearly best answer, in the order they happened. */
 export function pickMistakes(game: GameRecord, notes: MoveNote[], rating: number): RetryCard[] {
   const ply = (c: RetryCard) => Number(c.id.slice(c.id.lastIndexOf("-") + 1));
   return mistakesToCards(game, notes, rating)
     .filter((c) => (notes[ply(c)].gap ?? 0) >= CLEAR)
+    .filter((c) => {
+      const { score } = notes[ply(c)];
+      return winChance(game.color === "w" ? score : flip(score)) < STILL_GOOD;
+    })
     .sort((a, b) => notes[ply(b)].drop - notes[ply(a)].drop)
     .slice(0, PER_GAME)
     .sort((a, b) => ply(a) - ply(b));

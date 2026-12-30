@@ -7,6 +7,7 @@ import { useReviewJob } from "./lib/reviewJobs";
 import { useRoute } from "./lib/router";
 import { didSaveFail, setState, useStore } from "./lib/store";
 import { applyRoom, useScheme } from "./lib/themes";
+import { Games } from "./pages/Games";
 import { Play } from "./pages/Play";
 import { Progress } from "./pages/Progress";
 import { Puzzles } from "./pages/Puzzles";
@@ -17,6 +18,7 @@ import { Today } from "./pages/Today";
 const NAV = [
   ["today", "Today"],
   ["play", "Play"],
+  ["games", "Games"],
   ["puzzles", "Puzzles"],
   ["progress", "Progress"],
 ] as const;
@@ -96,7 +98,7 @@ export function App() {
   const saveFailed = useStore(() => didSaveFail());
   const mode = useStore((s) => s.settings.mode);
   useEffect(() => applyRoom(room, mode), [room, mode]);
-  const tab = page === "review" ? "progress" : page;
+  const tab = page === "review" ? "games" : page;
   return (
     <>
       <PieceDefs />
@@ -149,10 +151,12 @@ export function App() {
             <Play />
           ) : page === "puzzles" ? (
             <Puzzles path={rest} />
+          ) : page === "games" ? (
+            <Games />
           ) : page === "progress" ? (
             <Progress show={rest[0]} />
           ) : page === "review" ? (
-            <Review id={rest[0]} />
+            <Review id={rest[0]} at={rest[1] ? Number(rest[1]) : undefined} />
           ) : page === "style" ? (
             <StylePage />
           ) : (

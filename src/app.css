@@ -198,7 +198,7 @@ nav {
   padding: 5px max(8px, env(safe-area-inset-right)) calc(5px + env(safe-area-inset-bottom))
     max(8px, env(safe-area-inset-left));
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 4px;
   background: var(--chrome);
   border-top: 1px solid var(--line);
@@ -2358,6 +2358,107 @@ dialog:has(.bots) {
   box-shadow: none;
 }
 
+/* ── Trying moves on an analysis board ──────────────── */
+.lines span:has(button) {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.lines li:has(button) {
+  align-items: center;
+}
+.lines button {
+  padding: 3px 5px;
+  border-radius: 6px;
+}
+.lines button:hover {
+  color: var(--accent);
+  background: var(--hover);
+}
+.review-tools {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.review-tools:empty {
+  display: none;
+}
+.review-tools > * {
+  flex: 1;
+}
+.explore h2 {
+  font-size: 1rem;
+}
+@media (min-width: 860px) {
+  .review .moves:not(.tried) button {
+    min-height: 28px;
+    padding-block: 1px;
+  }
+  .review .panel.moves-tab {
+    gap: 10px;
+  }
+  .moves-tab .evalgraph {
+    --graph-height: 44px;
+  }
+  .moves-tab .evalgraph figcaption {
+    display: none;
+  }
+  .moves-tab .review-heading p {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .moves-tab .review-heading > div {
+    min-width: 0;
+  }
+  /* The moves take whatever height is left. */
+  .review .moves:not(.tried) {
+    flex: 1 1 200px;
+    max-height: none;
+    align-content: start;
+  }
+  .explore .tried {
+    display: flex;
+    max-height: none;
+  }
+}
+.match .explore,
+.split .explore {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.explore .prompt {
+  min-height: 0;
+}
+.explore .tried {
+  flex-wrap: wrap;
+}
+.explore .moves [aria-current] {
+  background: var(--tint);
+  color: var(--accent);
+}
+.explore .answers button {
+  min-height: 46px;
+}
+@media (width < 860px) {
+  .match .exploring .position .evalbar,
+  .split .exploring .position .evalbar {
+    position: relative;
+    inset: auto;
+    margin-bottom: 6px;
+  }
+  .match .stage.exploring:has(.evalbar) {
+    padding-bottom: 0;
+  }
+  .match .explore,
+  .split .explore {
+    gap: 10px;
+  }
+  .lines button {
+    min-height: 44px;
+  }
+}
+
 /* ── Review and progress ────────────────────────────── */
 .stepper {
   display: grid;
@@ -2768,6 +2869,15 @@ tr.none {
 }
 .games small {
   display: block;
+}
+
+.games-page {
+  max-width: 760px;
+}
+.filters {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
 }
 
 /* ── Make it yours ──────────────────────────────────── */

@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { BotFace } from "../components/BotFace";
-import { PuzzleBoard, PuzzleHelp, PuzzleTimer, sideToMove } from "../components/PuzzleBoard";
+import {
+  AnalyseButton,
+  PuzzleBoard,
+  PuzzleHelp,
+  PuzzleTimer,
+  sideToMove,
+} from "../components/PuzzleBoard";
 import { Delta } from "../components/ui";
 import { BOTS, botById, nearestBot, TEMPERAMENTS } from "../lib/bots";
 import { dailyPuzzle, THEME_LABELS } from "../lib/puzzles";
@@ -106,9 +112,12 @@ export function Today() {
                         </>
                       )}
                     </p>
-                    <button className="primary" onClick={() => go("puzzles")}>
-                      Keep going
-                    </button>
+                    <div className="answers">
+                      <AnalyseButton p={p} />
+                      <button className="primary" onClick={() => go("puzzles")}>
+                        Keep going
+                      </button>
+                    </div>
                   </>
                 ) : p.missed ? (
                   <>

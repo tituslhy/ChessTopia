@@ -1,5 +1,6 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import {
+  AnalyseButton,
   PuzzleBoard,
   PuzzleHelp,
   PuzzleTimer,
@@ -192,7 +193,13 @@ function Trainer({ theme }: { theme?: string }) {
               )}
               <div className="answers">
                 {p.finished ? (
-                  <NextButton auto={autoNext && p.phase === "solved"} onNext={() => void next()} />
+                  <>
+                    <AnalyseButton p={p} />
+                    <NextButton
+                      auto={autoNext && p.phase === "solved" && !p.analysed}
+                      onNext={() => void next()}
+                    />
+                  </>
                 ) : (
                   <PuzzleHelp p={p} />
                 )}
@@ -591,9 +598,12 @@ function PileOf({ pile, onPick }: { pile: Pile; onPick: (p: Pile) => void }) {
             </div>
             <div className="answers">
               {p.finished && done ? (
-                <button className="primary" onClick={next}>
-                  {due.length ? "Next" : "Finish"}
-                </button>
+                <>
+                  <AnalyseButton p={p} />
+                  <button className="primary" onClick={next}>
+                    {due.length ? "Next" : "Finish"}
+                  </button>
+                </>
               ) : (
                 <PuzzleHelp p={p} />
               )}

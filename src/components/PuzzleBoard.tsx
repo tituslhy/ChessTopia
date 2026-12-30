@@ -5,9 +5,15 @@ import { useLookBack } from "../lib/useLookBack";
 import { usePuzzle } from "../lib/usePuzzle";
 import type { PuzzleLike } from "../lib/results";
 import { Board, isRightClick } from "./Board";
+import { ExplorePuzzle } from "./ExplorePuzzle";
 import { Icon } from "./ui";
 
-export type PuzzleState = ReturnType<typeof usePuzzle>;
+export type PuzzleState = ReturnType<typeof usePuzzle> & {
+  /** Open the finished puzzle on an analysis board. */
+  analyse: () => void;
+  /** It has been open there, so the player isn't in a hurry to move on. */
+  analysed: boolean;
+};
 
 /** Mount with `key={puzzle.id}` so each puzzle starts fresh. */
 export function PuzzleBoard({
@@ -23,8 +29,14 @@ export function PuzzleBoard({
   footer?: (state: PuzzleState) => React.ReactNode;
   children: (state: PuzzleState) => React.ReactNode;
 }) {
-  const s = usePuzzle(puzzle, onVerdict);
-  const { at, goTo, browsing } = useLookBack(s.played.length, s.wrong ? s.retry : undefined);
+  const [analysis, setAnalysis] = useState<"no" | "open" | "closed">("no");
+  const open = analysis === "open";
+  const s = {
+    ...usePuzzle(puzzle, onVerdict),
+    analyse: () => setAnalysis("open"),
+    analysed: analysis !== "no",
+  };
+  const { at, goTo, browsing } = useLookBack(s.played.length, s.wrong ? s.retry : undefined, !open);
   const last = s.played[at - 1];
   const mark = browsing
     ? null
@@ -35,6 +47,8 @@ export function PuzzleBoard({
         : null;
   // Touching the board gets you back to where you can move.
   const home = s.wrong ? s.retry : browsing ? () => goTo(s.played.length) : undefined;
+  if (open)
+    return <ExplorePuzzle puzzle={puzzle} header={header} onBack={() => setAnalysis("closed")} />;
   return (
     <>
       <div className="stage">
@@ -72,6 +86,16 @@ export function PuzzleHelp({ p }: { p: PuzzleState }) {
         <Icon name="bulb" /> Show me
       </button>
     </div>
+  );
+}
+
+/** Only once it's over, so it never gives the answer away. */
+export function AnalyseButton({ p }: { p: PuzzleState }) {
+  if (!p.finished) return null;
+  return (
+    <button className="quiet" onClick={p.analyse}>
+      <Icon name="review" /> Analyse
+    </button>
   );
 }
 

@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
-import { BotFace } from "../components/BotFace";
+import { GameList } from "../components/GameList";
 import { RatingChart } from "../components/RatingChart";
-import { Delta, Icon } from "../components/ui";
+import { Icon } from "../components/ui";
 import { botById, TEMPERAMENTS, type Temperament } from "../lib/bots";
 import { THEME_LABELS } from "../lib/puzzles";
 import { MIN_RATING, SETTLED_RD } from "../lib/rating";
@@ -9,7 +9,6 @@ import { setLevels, undoLevels } from "../lib/results";
 import { go } from "../lib/router";
 import {
   RATING_NAMES,
-  ratingKey,
   strongestPool,
   getState,
   setState,
@@ -17,7 +16,7 @@ import {
   type RatingKey,
   type State,
 } from "../lib/store";
-import { POOLS, tcLabel } from "../lib/time";
+import { POOLS } from "../lib/time";
 
 const KEYS: RatingKey[] = ["puzzle", ...POOLS, "chess960"];
 const nameOf = (k: RatingKey) => RATING_NAMES[k];
@@ -244,30 +243,12 @@ export function Progress({ show }: { show?: string }) {
       <section className="panel">
         <h2>Recent games</h2>
         {s.games.length ? (
-          <ul className="games">
-            {s.games.slice(0, 40).map((g) => (
-              <li key={g.id}>
-                <button onClick={() => go(`review/${g.id}`)}>
-                  <BotFace bot={botById(g.botId)} size={40} />
-                  <span>
-                    <strong>
-                      {g.result === "win" ? "Beat" : g.result === "loss" ? "Lost to" : "Drew with"}{" "}
-                      {botById(g.botId).name}
-                    </strong>
-                    <small>
-                      {tcLabel(g.tc)} {RATING_NAMES[ratingKey(g)].toLowerCase()} · {g.reason} ·{" "}
-                      {new Date(g.at).toLocaleDateString(undefined, {
-                        day: "numeric",
-                        month: "short",
-                      })}
-                    </small>
-                  </span>
-                  {g.delta !== undefined ? <Delta n={g.delta} /> : <small>Practice</small>}
-                  <Icon name="next" />
-                </button>
-              </li>
-            ))}
-          </ul>
+          <>
+            <GameList games={s.games.slice(0, 5)} />
+            <button className="quiet" onClick={() => go("games")}>
+              See all your games
+            </button>
+          </>
         ) : (
           <p className="empty">
             No games yet. <a href="#/play">Play a bot</a>
