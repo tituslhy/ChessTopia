@@ -134,6 +134,14 @@ export function Board({
   /** Arrows you've drawn to think with. One that starts and ends on a square is a ring. */
   const [drawn, setDrawn] = useState<Arrow[]>([]);
   const [aim, setAim] = useState<Arrow | null>(null);
+  /** On a touch screen, holding a finger still on a square starts an arrow, as a right-click does. */
+  const hold = useRef<{ timer: number; x: number; y: number } | null>(null);
+  const letGo = () => {
+    clearTimeout(hold.current?.timer);
+    hold.current = null;
+  };
+  useEffect(() => letGo, []);
+  const [touch, setTouch] = useState(false);
 
   if (tracked.fen !== fen) {
     setTracked({ fen, pieces: track(tracked.pieces, readFen(fen), () => counter.current++) });
@@ -236,7 +244,24 @@ export function Board({
       return;
     }
     if (e.button !== 0) return;
-    setDrawn([]);
+    // A second finger isn't a move.
+    if (!e.isPrimary) return;
+    setTouch(e.pointerType === "touch");
+    if (e.pointerType === "touch" && !canGrab(sq)) {
+      const { pointerId } = e;
+      letGo();
+      hold.current = {
+        x: e.clientX,
+        y: e.clientY,
+        timer: window.setTimeout(() => {
+          hold.current = null;
+          setAim({ from: sq, to: sq, kind: "mine" });
+          el.current?.setPointerCapture(pointerId);
+        }, 420),
+      };
+    }
+    // A finger that may be starting another arrow leaves the ones already there.
+    if (e.pointerType !== "touch" || canGrab(sq)) setDrawn([]);
     skipSlide.current = false;
     setCursor(null);
     if (premove) setPremove(null);
@@ -248,6 +273,8 @@ export function Board({
     } else setSelected(null);
   };
   const onPointerMove = (e: React.PointerEvent) => {
+    if (hold.current && Math.hypot(e.clientX - hold.current.x, e.clientY - hold.current.y) > 8)
+      letGo();
     if (aim) {
       const to = squareFromEvent(e) ?? aim.from;
       if (to !== aim.to) setAim({ ...aim, to });
@@ -265,6 +292,9 @@ export function Board({
     });
   };
   const onPointerUp = (e: React.PointerEvent) => {
+    // A plain tap rubs out the arrows, as a click does.
+    if (hold.current) setDrawn([]);
+    letGo();
     if (aim) {
       const done = { ...aim, to: squareFromEvent(e) ?? aim.from };
       // Drawing the same one again rubs it out.
@@ -337,6 +367,7 @@ export function Board({
         ref={el}
         className={`board${drag ? " dragging" : ""}${settings.animate ? "" : " still"}`}
         data-texture={theme.texture}
+        data-touch={touch || undefined}
         tabIndex={movable ? 0 : -1}
         role="application"
         aria-label={`${label}. Press the up arrow to start moving around the squares, Enter to pick up and place a piece, and Escape to stop. Left and right step through the moves.`}
@@ -344,6 +375,7 @@ export function Board({
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={() => {
+          letGo();
           press.current = null;
           setDrag(null);
           setAim(null);

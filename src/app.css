@@ -3281,3 +3281,265 @@ tr.none {
     transition: none !important;
   }
 }
+
+/* ── Phones ─────────────────────────────────────────── */
+/* Two quick taps are two taps, not a zoom. */
+html {
+  touch-action: manipulation;
+  -webkit-text-size-adjust: 100%;
+}
+.board {
+  -webkit-touch-callout: none;
+}
+/* Safari zooms the page in on anything smaller. */
+input:not([type="range"], [type="checkbox"], [type="file"]) {
+  font-size: max(1rem, 16px);
+}
+/* Under a finger, a piece has to rise clear of it to be seen. */
+.board[data-touch] .piece.held .piece-art {
+  transform: translateY(-62%) scale(1.75);
+}
+.board[data-touch] .sq.over {
+  box-shadow: 0 0 0 100cqw transparent;
+  background: rgb(255 255 255 / 0.4);
+}
+@media (pointer: coarse) {
+  .moves button,
+  .review .moves:not(.tried) button {
+    min-height: 40px;
+  }
+}
+@media (width < 360px) {
+  .dialog-content:has(.bots) .chip {
+    font-size: 0.72rem;
+    padding-inline: 2px;
+  }
+}
+/* On a short phone a note takes the buttons' place, so it never covers the board or a clock. */
+@media (width < 760px) and (max-height: 700px) and (orientation: portrait) {
+  .game .note {
+    inset: auto 0 0;
+    min-height: var(--nav);
+    padding: 8px max(12px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom))
+      max(14px, env(safe-area-inset-left));
+    border-radius: 14px 14px 0 0;
+  }
+  .game .note .wide-only {
+    display: block;
+  }
+}
+/* A phone on its side: the menu down the left, then a board as tall as the screen, with the
+   players and everything else beside it. */
+@media (orientation: landscape) and (max-height: 500px) {
+  :root {
+    --nav: 0px;
+    --bar: 0px;
+    --rail: calc(54px + env(safe-area-inset-left));
+    --foot: max(8px, env(safe-area-inset-bottom));
+    --tall: calc(100dvh - 8px - var(--foot));
+  }
+  .topbar {
+    position: fixed;
+    z-index: 20;
+    inset: 0 auto 0 0;
+    width: var(--rail);
+    padding: 4px 4px var(--foot) env(safe-area-inset-left);
+    border: 0;
+    border-right: 1px solid var(--line);
+  }
+  .bar,
+  .topbar nav,
+  body:has(.controls) nav,
+  .tools {
+    position: static;
+    display: flex;
+    flex-direction: column;
+    justify-content: start;
+    gap: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .bar {
+    height: 100%;
+    min-height: 0;
+  }
+  .topbar nav {
+    flex: 5 1 0;
+    width: 100%;
+    height: auto;
+  }
+  .tools {
+    flex: 3 1 0;
+    width: 100%;
+  }
+  .topbar nav a,
+  .tools .icon-button {
+    flex: 1 1 0;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    max-height: 46px;
+    padding: 0;
+    justify-content: center;
+  }
+  .topbar .brand,
+  .topbar nav span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    min-height: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  main,
+  main:has(.match) {
+    max-width: none;
+    margin: 0 0 0 var(--rail);
+    padding: 8px max(12px, env(safe-area-inset-right)) var(--foot) 12px;
+  }
+  .match {
+    --pad: 10px;
+    height: var(--tall);
+    max-width: 900px;
+    margin: 0 auto;
+    grid-template: auto minmax(0, 1fr) auto / var(--tall) minmax(0, 1fr);
+    gap: 6px 12px;
+  }
+  .match:has(.evalbar) {
+    padding-left: 24px;
+  }
+  .match .stage {
+    display: contents;
+  }
+  .match .stage > * {
+    grid-column: 2;
+  }
+  .match .stage > :first-child {
+    grid-row: 1;
+  }
+  .match .stage > :last-child {
+    grid-row: 3;
+  }
+  .match .stage > :nth-child(2) {
+    grid-area: 1 / 1 / -1 / 2;
+    align-self: start;
+    width: var(--tall);
+  }
+  .match > .panel {
+    grid-area: 2 / 2;
+    height: auto;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
+  .match .position .evalbar,
+  .match .stage.exploring .position .evalbar {
+    position: absolute;
+    inset: 0 calc(100% + 4px) 0 auto;
+    width: 20px;
+    height: auto;
+    margin: 0;
+  }
+  .match .evalbar i {
+    transform: scaleY(var(--white));
+    transform-origin: bottom;
+  }
+  .match .evalbar.flipped i {
+    transform-origin: top;
+  }
+  .match .evalbar span {
+    inset: 3px 0 auto;
+    font-size: 0.6rem;
+    line-height: 1.4;
+  }
+  .match .evalbar.white-up:not(.flipped) span,
+  .match .evalbar.flipped:not(.white-up) span {
+    inset: auto 0 3px;
+  }
+  .review .review-title {
+    display: none;
+  }
+  .seat {
+    height: 36px;
+  }
+  .clock {
+    font-size: 1.15rem;
+    padding: 5px 10px;
+  }
+  .game .moves {
+    flex: 1 0 72px;
+    min-height: 72px;
+  }
+  /* The buttons stay in reach while the rest of the panel scrolls. */
+  .game .controls {
+    position: sticky;
+    inset: auto 0 calc(-1 * var(--pad));
+    z-index: 2;
+    height: auto;
+    margin: auto calc(-1 * var(--pad)) calc(-1 * var(--pad));
+    padding: 4px;
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+    box-shadow: none;
+    flex-wrap: wrap;
+    gap: 0;
+  }
+  .game .controls .quiet,
+  .game .controls:has(> :nth-child(5)) .quiet:nth-last-child(-n + 2),
+  .game .controls:has(> :nth-child(5):last-child) .quiet {
+    flex: 1 1 52px;
+    min-width: 44px;
+    min-height: 44px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 2px;
+    border: 0;
+    box-shadow: none;
+    font-size: 0.75rem;
+    line-height: 1.1;
+    text-align: center;
+  }
+  .game .controls .leave {
+    display: none !important;
+  }
+  .game .note {
+    order: -1;
+    position: sticky;
+    inset: 0 0 auto;
+    z-index: 3;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    padding: 8px 10px;
+    background: var(--surface);
+  }
+  .training-title {
+    display: none;
+  }
+  .prompt {
+    min-height: 0;
+  }
+  .start {
+    bottom: calc(-1 * var(--pad));
+  }
+  .split {
+    grid-template-columns: min(var(--tall), 46%) minmax(0, 1fr);
+    gap: 12px;
+  }
+  .split .stage {
+    position: sticky;
+    top: 8px;
+    align-self: start;
+    margin: 0;
+    padding: 0;
+  }
+  .styler .board-frame {
+    width: 100%;
+  }
+}

@@ -46,14 +46,16 @@ function Welcome() {
         {LEVELS.map((l) => (
           <button
             key={l.name}
-            onClick={() =>
+            onClick={() => {
+              // The next page starts at its top, however far down this one you were.
+              window.scrollTo(0, 0);
               setState((s) => ({
                 ...s,
                 welcomed: true,
                 ratings: initialState(l.r, PICKED_RD).ratings,
                 lastSetup: { ...s.lastSetup, botId: nearestBot(l.r).id },
-              }))
-            }
+              }));
+            }}
           >
             <strong>{l.name}</strong>
             <span>{l.note}</span>
